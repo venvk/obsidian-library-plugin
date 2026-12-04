@@ -2599,6 +2599,10 @@ sort trigger, the chosen one in the accent colour. */
 	grid-area: 2 / 1 / auto / span 2;
 }
 
+.library-stats-tops .library-stats-taste.is-full {
+	grid-area: auto / 1 / auto / -1;
+}
+
 /* Three 180px cells no longer fit beside the time column: taste takes the full width. */
 @container library (max-width: 960px) {
 	.library-stats-tops .library-stats-taste {

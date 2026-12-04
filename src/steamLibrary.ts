@@ -6,7 +6,6 @@ import { authPartition } from './session'
 // partition reads steamcommunity.com as the user (nothing is kept in settings).
 const API = 'https://api.steampowered.com'
 const WEB = 'https://steamcommunity.com'
-const ORIGIN = encodeURIComponent(WEB)
 // The sign-in window's partition, so the hidden webview sees its cookies.
 
 // The OpenID window returns to steamcommunity.com with the account in the address.
@@ -53,31 +52,55 @@ async function get<T>(url: string): Promise<T | null> {
 	}
 }
 
-export function steamTokenFromAnswer(text: string): string | null {
+export interface SsrGame { appid?: unknown; name?: unknown; playtime_forever?: unknown; rtime_last_played?: unknown; family_shared?: unknown }
+
+export function gamesFromAnswer(text: string): OwnedGame[] | null {
+	let games: unknown
 	try {
-		const answer = JSON.parse(text) as { data?: { webapi_token?: unknown } }
-		const token = answer.data?.webapi_token
-		return typeof token === 'string' && token !== '' ? token : null
+		games = JSON.parse(text)
 	} catch {
 		return null
 	}
+	if (!Array.isArray(games)) return null
+	const out: OwnedGame[] = []
+	for (const g of games as SsrGame[]) {
+		const appId = Number(g.appid)
+		if (!Number.isSafeInteger(appId) || appId <= 0 || g.family_shared === true) continue
+		out.push({
+			appId,
+			name: typeof g.name === 'string' && g.name ? g.name : String(appId),
+			minutes: Number(g.playtime_forever) || 0,
+			lastPlayed: Number(g.rtime_last_played) || 0,
+		})
+	}
+	return out
 }
 
 export interface SteamSession {
-	token: string
+	games(): Promise<OwnedGame[] | null>
 	stats(appId: number): Promise<SteamStats | null>
 	// Unlock times by achievement key, epoch seconds.
 	unlocks(appId: number): Promise<Map<number, number> | null>
 	close(): void
 }
 
-// The signed-in session: a hidden webview on the sign-in partition reads the
-// token, then an achievements page per game; null when the session is gone.
+function ownedScript(steamId: string): string {
+	return `window.fetch("/profiles/${steamId}/games/?tab=all").then(r => r.text()).then(t => {` +
+		' const raw = new DOMParser().parseFromString(t, "text/html").getElementById("valve-ssr-data")?.textContent;' +
+		' if (!raw) return "";' +
+		' const queries = JSON.parse(JSON.parse(raw).renderContext.queryData).queries;' +
+		' const owned = queries.find(q => Array.isArray(q.queryKey) && q.queryKey[0] === "OwnedGames");' +
+		' return owned && Array.isArray(owned.state.data) ? JSON.stringify(owned.state.data) : ""; }).catch(() => "")'
+}
+
+// A hidden webview on the sign-in partition, on steamcommunity.com: it reads the profile's games page, whose
+// server-rendered data lists every owned game with playtime, and an achievements page per game.
 export async function steamSession(steamId: string): Promise<SteamSession | null> {
+	if (!/^7656119\d{10}$/.test(steamId)) return null
 	const win = activeDocument.win as Window & { createEl: typeof createEl }
 	const view = win.createEl('webview' as keyof HTMLElementTagNameMap, {
 		cls: 'library-steam-probe',
-		attr: { partition: authPartition(), src: `${WEB}/pointssummary/ajaxgetasyncconfig` }
+		attr: { partition: authPartition(), src: `${WEB}/robots.txt` }
 	})
 	activeDocument.body.appendChild(view)
 	const guest = view as unknown as { executeJavaScript: (code: string) => Promise<unknown> }
@@ -92,53 +115,43 @@ export async function steamSession(steamId: string): Promise<SteamSession | null
 	const read = async (code: string): Promise<string> => {
 		let timer = 0
 		const answer = await Promise.race([
-			guest.executeJavaScript(code).catch(() => null),
+			Promise.resolve().then(() => guest.executeJavaScript(code)).catch(() => null),
 			new Promise<null>(resolve => { timer = window.setTimeout(() => resolve(null), 15000) })
 		])
 		window.clearTimeout(timer)
 		return typeof answer === 'string' ? answer : ''
 	}
 
-	// A window still on the sign-in page is what a dead session looks like.
-	let token: string | null = null
 	const until = Date.now() + 15000
-	while (token === null && Date.now() < until) {
+	let loaded = false
+	while (!loaded && Date.now() < until) {
 		await new Promise<void>(resolve => { window.setTimeout(resolve, 400) })
-		token = steamTokenFromAnswer(await read('document.body ? document.body.innerText : ""'))
+		loaded = await read('document.contentType') === 'text/plain'
 	}
-	if (token === null) {
+	if (!loaded) {
 		close()
 		return null
 	}
 
 	const id = encodeURIComponent(steamId)
-	// The summary is in the page as "... of ...". window.fetch in the page carries
-	// the session cookies; the plugin's own code never calls fetch.
-	const page = (appId: number): string =>
-		`window.fetch("/profiles/${id}/stats/${String(appId)}?l=english").then(r => r.text()).then(t => {` +
-		' const m = /topSummaryAchievements[^>]*>[\\s\\S]*?([\\d,]+) of ([\\d,]+)/.exec(t);' +
-		' return m ? m[1].replace(/,/g, "") + "/" + m[2].replace(/,/g, "") : ""; }).catch(() => "")'
+	const unlocks = async (appId: number): Promise<Map<number, number> | null> => {
+		if (!Number.isSafeInteger(appId) || appId <= 0) return null
+		try {
+			const pairs = JSON.parse(await read(unlockScript(id, appId))) as Array<[number, number]>
+			return new Map(pairs)
+		} catch {
+			return null
+		}
+	}
 
 	return {
-		token,
+		games: async () => gamesFromAnswer(await read(ownedScript(steamId))),
 		stats: async (appId: number): Promise<SteamStats | null> => {
-			// The id comes from Steam's answer and goes into a script run in the page.
-			if (!Number.isSafeInteger(appId) || appId <= 0) return null
-			const match = /^(\d+)\/(\d+)$/.exec(await read(page(appId)))
-			if (!match) return null
-			const achieved = Number(match[1])
-			const total = Number(match[2])
-			return total > 0 ? { achieved, total } : null
+			const [earned, defs] = await Promise.all([unlocks(appId), gameAchievements(appId, 'english')])
+			if (!earned || !defs || defs.length === 0) return null
+			return { achieved: Math.min(earned.size, defs.length), total: defs.length }
 		},
-		unlocks: async (appId: number): Promise<Map<number, number> | null> => {
-			if (!Number.isSafeInteger(appId) || appId <= 0) return null
-			try {
-				const pairs = JSON.parse(await read(unlockScript(id, appId))) as Array<[number, number]>
-				return new Map(pairs)
-			} catch {
-				return null
-			}
-		},
+		unlocks,
 		close
 	}
 }
@@ -201,26 +214,11 @@ export function earnedAchievements(appId: number, defs: SteamAchievement[], unlo
 	return out.sort((a, b) => b.earnedAt.localeCompare(a.earnedAt))
 }
 
-export async function gameAchievements(token: string, appId: number, language: string): Promise<SteamAchievement[] | null> {
+export async function gameAchievements(appId: number, language: string): Promise<SteamAchievement[] | null> {
 	const json = await get<{ response?: { achievements?: SteamAchievement[] } }>(
-		`${API}/IPlayerService/GetGameAchievements/v1/?access_token=${encodeURIComponent(token)}&appid=${String(appId)}&language=${encodeURIComponent(language)}`
+		`${API}/IPlayerService/GetGameAchievements/v1/?appid=${String(appId)}&language=${encodeURIComponent(language)}`
 	)
 	return json?.response?.achievements ?? null
-}
-
-export async function ownedGames(token: string, steamId: string): Promise<OwnedGame[] | null> {
-	const json = await get<{ response?: { games?: { appid: number; name?: string; playtime_forever?: number; rtime_last_played?: number }[] } }>(
-		`${API}/IPlayerService/GetOwnedGames/v1/?access_token=${encodeURIComponent(token)}&steamid=${encodeURIComponent(steamId)}` +
-		`&include_appinfo=1&include_played_free_games=1&origin=${ORIGIN}`
-	)
-	const games = json?.response?.games
-	if (!games) return null
-	return games.map(g => ({
-		appId: g.appid,
-		name: g.name ?? String(g.appid),
-		minutes: g.playtime_forever ?? 0,
-		lastPlayed: g.rtime_last_played ?? 0
-	}))
 }
 
 // Hours with one decimal, the unit Playtime stores.

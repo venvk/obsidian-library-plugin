@@ -464,6 +464,12 @@ export class LibraryRenderer {
 	}
 
 	private activityObserver: ResizeObserver | null = null
+	private statsObserver: ResizeObserver | null = null
+
+	disconnect(): void {
+		this.activityObserver?.disconnect()
+		this.statsObserver?.disconnect()
+	}
 
 	renderStats(root: HTMLElement, cards?: CardData[]): HTMLElement | null {
 		if (!this.plugin.settings.showStats) return null
@@ -696,8 +702,29 @@ export class LibraryRenderer {
 			if (taste && tasteSpan === 2) taste.addClass('is-narrow')
 			const used = blocks.reduce((n, el) => n + (el === taste ? tasteSpan : el.hasClass('library-diary-col') ? 1 : 0), 0)
 			box.setCssProps({ '--stats-cols': String(cols) })
-			this.renderActivity(box, cards, cols - used >= 1 ? cols - used : 0)
+			const span = cols - used >= 1 ? cols - used : 0
+			this.renderActivity(box, cards, span)
 			if (box.childElementCount === blocks.length && blocks.length === 0) box.remove()
+			const panel = box.querySelector<HTMLElement>('.library-activity')
+			const diary = blocks.some(el => el.hasClass('library-diary-col')) ? 1 : 0
+			const fit = (): void => {
+				const width = box.clientWidth
+				if (width <= 0) return
+				const min = Math.max(180, (width - (cols - 1) * 24) / cols)
+				const tracks = Math.max(1, Math.floor((width + 24) / (min + 24)))
+				const tasteFits = !taste || tasteSpan <= tracks
+				taste?.toggleClass('is-full', !tasteFits)
+				const free = Math.min(span, tracks - (taste && tasteFits ? tasteSpan : 0) - diary)
+				if (!panel) return
+				panel.toggleClass('is-full', free < 1)
+				if (free >= 1) panel.setCssProps({ '--library-span': String(free) })
+			}
+			fit()
+			this.statsObserver?.disconnect()
+			if (typeof ResizeObserver !== 'undefined') {
+				this.statsObserver = new ResizeObserver(() => fit())
+				this.statsObserver.observe(box)
+			}
 		} else if (box.parentElement) {
 			const cells = blocks.reduce((n, el) => n + (el.hasClass('library-stats-taste') ? 3 : 1), 0)
 			box.setCssProps({ '--stats-cols': String(Math.max(1, Math.ceil(cells / 2))) })
@@ -1627,5 +1654,6 @@ export class LibraryView extends ItemView {
 
 	async onClose(): Promise<void> {
 		if (this.renderTimer) window.clearTimeout(this.renderTimer)
+		this.r.disconnect()
 	}
 }
