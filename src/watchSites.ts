@@ -207,29 +207,36 @@ export function imdbTitles(rated: ImdbNode[], listed: { title: ImdbNode; added: 
 // the home page data. 'signed-out' when the session is gone.
 const IMDB_READ = `(async () => {
 	const data = document.getElementById('__NEXT_DATA__')?.textContent ?? '';
-	const user = /"userId":"(ur\\d+)"/.exec(data)?.[1];
+	let user = /"userId":"(ur\\d+)"/.exec(data)?.[1];
+	if (!user && !/"isLoggedIn":false/.test(data)) {
+		const r = await window.fetch('/profile', { credentials: 'include' }).catch(() => null);
+		user = /\\/user\\/(ur\\d+)/.exec(r ? r.url : '')?.[1];
+	}
 	if (!user) return data ? 'signed-out' : '';
 	const ask = async (query) => {
-		const r = await window.fetch('https://api.graphql.imdb.com/', { method: 'POST', credentials: 'include', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ query }) });
-		if (!r.ok) throw new Error(String(r.status));
-		return (await r.json()).data;
+		const r = await window.fetch('https://api.graphql.imdb.com/', { method: 'POST', credentials: 'include', headers: { 'content-type': 'application/json', 'x-imdb-client-name': 'imdb-web-next-localized' }, body: JSON.stringify({ query }) }).catch(() => null);
+		if (!r || !r.ok) return null;
+		const json = await r.json().catch(() => null);
+		return json && json.data ? json.data : null;
 	};
 	const fields = 'id titleText { text } titleType { id } releaseYear { year } userRating { value date } series { series { id titleText { text } releaseYear { year } } episodeNumber { seasonNumber episodeNumber } }';
-	const rated = [];
-	for (let after = null, more = true, n = 0; more && n < 40; n++) {
-		const d = await ask('{ advancedTitleSearch(first: 250' + (after ? ', after: ' + JSON.stringify(after) : '') + ', constraints: {singleUserRatingConstraint: {filterType: INCLUDE, userId: "' + user + '"}}, sort: {sortBy: SINGLE_USER_RATING_DATE, sortOrder: DESC}) { pageInfo { hasNextPage endCursor } edges { node { title { ' + fields + ' } } } } }');
-		const s = d.advancedTitleSearch;
-		for (const e of s.edges) rated.push(e.node.title);
-		more = s.pageInfo.hasNextPage; after = s.pageInfo.endCursor;
-	}
-	const listed = [];
-	for (let after = null, more = true, n = 0; more && n < 40; n++) {
-		const d = await ask('{ predefinedList(classType: WATCH_LIST) { items(first: 250' + (after ? ', after: ' + JSON.stringify(after) : '') + ') { pageInfo { hasNextPage endCursor } edges { node { createdDate listItem { ... on Title { ' + fields + ' } } } } } } }');
-		const s = d.predefinedList.items;
-		for (const e of s.edges) if (e.node.listItem) listed.push({ title: e.node.listItem, added: e.node.createdDate ?? '' });
-		more = s.pageInfo.hasNextPage; after = s.pageInfo.endCursor;
-	}
-	return JSON.stringify({ rated, listed });
+	const read = async (page, items) => {
+		const out = [];
+		for (let after = null, more = true, n = 0; more && n < 40; n++) {
+			const s = page(await ask(items(after)));
+			if (!s) return n === 0 ? null : out;
+			for (const e of s.edges ?? []) out.push(e.node);
+			more = !!s.pageInfo?.hasNextPage; after = s.pageInfo?.endCursor ?? null;
+		}
+		return out;
+	};
+	const rated = await read(d => d?.advancedTitleSearch, after => '{ advancedTitleSearch(first: 250' + (after ? ', after: ' + JSON.stringify(after) : '') + ', constraints: {singleUserRatingConstraint: {filterType: INCLUDE, userId: "' + user + '"}}, sort: {sortBy: SINGLE_USER_RATING_DATE, sortOrder: DESC}) { pageInfo { hasNextPage endCursor } edges { node { title { ' + fields + ' } } } } }');
+	const listed = await read(d => d?.predefinedList?.items, after => '{ predefinedList(classType: WATCH_LIST) { items(first: 250' + (after ? ', after: ' + JSON.stringify(after) : '') + ') { pageInfo { hasNextPage endCursor } edges { node { createdDate listItem { ... on Title { ' + fields + ' } } } } } } }');
+	if (rated === null && listed === null) return '';
+	return JSON.stringify({
+		rated: (rated ?? []).map(n => n.title).filter(Boolean),
+		listed: (listed ?? []).filter(n => n.listItem).map(n => ({ title: n.listItem, added: n.createdDate ?? '' })),
+	});
 })().catch(() => '')`
 
 export interface WatchHistory {
@@ -401,7 +408,7 @@ export async function imdbHistory(): Promise<WatchHistory | 'signed-out' | null>
 
 // One GraphQL request as the signed-in member; null on any failure.
 async function imdbAsk<T>(query: string): Promise<T | null> {
-	const code = `window.fetch('https://api.graphql.imdb.com/', { method: 'POST', credentials: 'include', headers: { 'content-type': 'application/json' }, body: ${JSON.stringify(JSON.stringify({ query }))} }).then(r => r.ok ? r.text() : '').catch(() => '')`
+	const code = `window.fetch('https://api.graphql.imdb.com/', { method: 'POST', credentials: 'include', headers: { 'content-type': 'application/json', 'x-imdb-client-name': 'imdb-web-next-localized' }, body: ${JSON.stringify(JSON.stringify({ query }))} }).then(r => r.ok ? r.text() : '').catch(() => '')`
 	try {
 		// Any page of the site carries the cookies; robots.txt loads fastest.
 		const answer = JSON.parse(await readPage('https://www.imdb.com/robots.txt', code, 30000, "document.contentType === 'text/plain'")) as { data?: T; errors?: unknown[] }
