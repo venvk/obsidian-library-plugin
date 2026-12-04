@@ -58,7 +58,7 @@ import { CoverModal } from './ui/coverModal'
 import { ANILIST_CLIENT_ID, aniListViewer, anilistAuthUrl, deleteEntry, fetchList, listStatus, pushEntry, toTenPoint, tokenFromRedirect, type AniListEntry } from './anilistSync'
 import { recommendationsFor, type Recommendation } from './recommendations'
 import { SITE_NAME, SITE_SIGN_IN, ACADEMY_SIGNED_IN, EXCEED_SIGNED_IN, academyBadge, academyBadges, certificatePicture, exceedCertificates, imdbHistory, netflixHistory, netflixRate, thumbOf, type NetflixEpisode, imdbRate, imdbRatingDelete, imdbSeason, imdbWatchlistAdd, imdbWatchlistRemove, netflixAddToList, netflixHideEpisodes, netflixHideViewing, seasonIndex, signedInAt, type EpisodeRating, type ImdbEcho, type WatchSite, type WatchedTitle } from './watchSites'
-import { earnedAchievements, gameAchievements, ownedGames, playtimeHours, steamAuthUrl, steamIdFromRedirect, steamLanguage, steamSession, type SteamSession } from './steamLibrary'
+import { earnedAchievements, gameAchievements, playtimeHours, steamAuthUrl, steamIdFromRedirect, steamLanguage, steamSession, type SteamSession } from './steamLibrary'
 import { MAL_CLIENT_ID, anilistIdsFor, anilistMangaIdsFor, animeIds, codeFromRedirect, deleteMalEntry, exchangeCode, fetchMalList, isExpired, makeVerifier, mangaIds, malAuthUrl, malClientPair, malIdsFor, malMangaIdsFor, malStatus, pushMalEntry, refreshTokens, type MalEntry } from './malSync'
 import { deleteKitsuEntry, externalIdsFor, fetchKitsuList, findKitsuEntry, isKitsuExpired, KITSU_SESSION_PROBE, kitsuIdsFor, kitsuPasswordGrant, kitsuRefreshGrant, kitsuStatus, kitsuViewer, pushKitsuEntry, tokensFromKitsuSession, type KitsuEntry, type KitsuTokens } from './kitsuSync'
 import { LibraryView, LIBRARY_VIEW_TYPE } from './view'
@@ -1083,7 +1083,7 @@ export default class LibraryPlugin extends Plugin {
 			const steam = await steamSession(profile)
 			if (!steam) { if (loud) new Notice(tr('notice.steam.failed')); return }
 			session = steam
-			const games = await ownedGames(steam.token, profile)
+			const games = await steam.games()
 			if (!games) { if (loud) new Notice(tr('notice.steam.failed')); return }
 			const byUrl = new Map<string, TFile>()
 			const gameNotes: TFile[] = []
@@ -7827,7 +7827,7 @@ export default class LibraryPlugin extends Plugin {
 		const session = await steamSession(this.settings.steamId.trim())
 		if (!session) return null
 		try {
-			const defs = await gameAchievements(session.token, appId, steamLanguage(getLanguage()))
+			const defs = await gameAchievements(appId, steamLanguage(getLanguage()))
 			const unlocks = defs ? await session.unlocks(appId) : null
 			if (!defs || !unlocks) return null
 			return { trophies: earnedAchievements(appId, defs, unlocks), total: defs.length }
