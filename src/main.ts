@@ -1126,7 +1126,8 @@ export default class LibraryPlugin extends Plugin {
 					}
 					// a note keeps completed status if already achieved
 					const psnOwned = !!fm && 'PSN ID' in fm
-					const wanted = pairs.filter(([field]) => !(psnOwned && (field === 'Progress' || field === 'Complete')))
+					const done = fm?.Complete === true
+					const wanted = pairs.filter(([field]) => !((psnOwned || done) && (field === 'Progress' || field === 'Complete')))
 					if (existing) {
 						const unchanged = listed && Number(fm?.['Playtime Steam']) === hours
 							&& wanted.every(([field, value]) => toStr(fm?.[field]) === toStr(value))
@@ -4510,7 +4511,7 @@ export default class LibraryPlugin extends Plugin {
 						const listed = toStrArray(fm?.Platforms).some(v => v.toLowerCase().includes('epic'))
 						const currentHours = fm?.['Playtime Epic Games'] !== undefined ? Number(fm?.['Playtime Epic Games']) : null
 						const targetHours = game.playtimeHours ?? null
-						const hoursUnchanged = targetHours === null ? currentHours === null : currentHours === targetHours
+						const hoursUnchanged = targetHours === null || currentHours === targetHours
 						const urlUnchanged = !url || Boolean(fm?.URL)
 						if (listed && urlUnchanged && hoursUnchanged) continue
 						await this.app.fileManager.processFrontMatter(existing, (current: Record<string, unknown>) => {
@@ -4617,8 +4618,9 @@ export default class LibraryPlugin extends Plugin {
 						const listed = toStrArray(fm?.Platforms).some(v => v.toLowerCase().includes('ea') || v.toLowerCase().includes('origin'))
 						const currentHours = fm?.['Playtime EA App'] !== undefined ? Number(fm?.['Playtime EA App']) : null
 						const targetHours = game.playtimeHours ?? null
-						const hoursUnchanged = targetHours === null ? currentHours === null : currentHours === targetHours
-						const lastPlayedUnchanged = !game.lastPlayed || toStr(fm?.['Last Played']) === game.lastPlayed
+						const hoursUnchanged = targetHours === null || currentHours === targetHours
+						const noteDate = toStr(fm?.['Last Played'])
+						const lastPlayedUnchanged = !game.lastPlayed || (noteDate !== '' && parseDate(game.lastPlayed) <= parseDate(noteDate))
 						if (listed && hoursUnchanged && lastPlayedUnchanged) continue
 						await this.app.fileManager.processFrontMatter(existing, (current: Record<string, unknown>) => {
 							addPlatform(current, 'EA App', game.playtimeHours ?? null)
@@ -4720,6 +4722,7 @@ export default class LibraryPlugin extends Plugin {
 			// a shared PS4/PS5 note drops its old PlayStation hours once, then takes each version's
 			const isPlayStation = (value: string): boolean => /^ps\d|^playstation$/i.test(value)
 			const touched = new Set<string>()
+			const edits = new Map<string, { file: TFile; steps: Array<(current: Record<string, unknown>) => void> }>()
 			for (const entry of entries) {
 				if (this.unloaded) return
 				const trophy = trophies.get(trophyIds.get(entry.titleId) ?? '')
@@ -4740,27 +4743,13 @@ export default class LibraryPlugin extends Plugin {
 				try {
 					const existing = findGameNote(notes, this.app, { name: cleanTitle, psnId: entry.titleId, sourceId })
 					if (existing) {
-						const fm = this.app.metadataCache.getFileCache(existing)?.frontmatter
-						const targetHours = entry.minutes === null ? null : playtimeHours(entry.minutes)
-						const platKey = `Playtime ${entry.platform || 'PlayStation'}`
-						const currentHours = fm?.[platKey] !== undefined ? Number(fm?.[platKey]) : null
-						const hoursUnchanged = targetHours === null ? currentHours === null : currentHours === targetHours
-						const lastPlayedStr = entry.lastPlayed ? dmyOf(entry.lastPlayed) : ''
-						const lastPlayedUnchanged = !lastPlayedStr || toStr(fm?.['Last Played']) === lastPlayedStr
-						const progressUnchanged = !trophy || toStr(fm?.Progress) === `${String(trophy.progress)}/100`
-						const platUnchanged = !trophy || Number(fm?.Platinum) === trophy.earned.platinum
-						const goldUnchanged = !trophy || Number(fm?.Gold) === trophy.earned.gold
-						const silverUnchanged = !trophy || Number(fm?.Silver) === trophy.earned.silver
-						const bronzeUnchanged = !trophy || Number(fm?.Bronze) === trophy.earned.bronze
-						const listed = toStrArray(fm?.Platforms).some(v => v.toLowerCase().includes('ps') || v.toLowerCase().includes('playstation'))
-						const idUnchanged = toStr(fm?.['PSN ID']) === entry.titleId
-						const hasLegacy = Boolean(fm?.Trophies || fm?.['Trophy Progress'] || fm?.Platform)
-						if (!hasLegacy && listed && idUnchanged && hoursUnchanged && lastPlayedUnchanged && progressUnchanged && platUnchanged && goldUnchanged && silverUnchanged && bronzeUnchanged) {
-							continue
-						}
-						await this.app.fileManager.processFrontMatter(existing, (current: Record<string, unknown>) => {
+						const first = !touched.has(existing.path)
+						touched.add(existing.path)
+						const steps = edits.get(existing.path)?.steps ?? []
+						edits.set(existing.path, { file: existing, steps })
+						steps.push((current: Record<string, unknown>) => {
 							for (const key of Object.keys(fields)) {
-								if (key === 'Complete' && current.Complete === true) continue
+								if ((key === 'Complete' || key === 'Progress') && current.Complete === true) continue
 								if (key === 'Last Played' && fields['Last Played']) {
 									const existingDate = toStr(current['Last Played'])
 									if (existingDate && parseDate(toStr(fields['Last Played'])) <= parseDate(existingDate)) continue
@@ -4769,8 +4758,7 @@ export default class LibraryPlugin extends Plugin {
 								if (key === this.fieldTarget('Cover') && !isEmptyValue(current[key]) && !/^https?:/i.test(toStr(current[key]))) continue
 								current[key] = fields[key]
 							}
-							if (!touched.has(existing.path)) dropPlatforms(current, isPlayStation)
-							touched.add(existing.path)
+							if (first) dropPlatforms(current, isPlayStation)
 							addPlatform(current, entry.platform || 'PlayStation', entry.minutes === null ? null : playtimeHours(entry.minutes))
 							if (since && parseDate(since) < parseDate(current.Date)) current.Date = since
 							// legacy fields of an earlier test build
@@ -4778,7 +4766,6 @@ export default class LibraryPlugin extends Plugin {
 							delete current['Trophy Progress']
 							delete current.Platform
 						})
-						updated++
 						continue
 					}
 					// the note is made at once from what PSN gave; genres/creators/trailer come later (psnLookUp)
@@ -4792,6 +4779,21 @@ export default class LibraryPlugin extends Plugin {
 					created++
 				} catch (e) {
 					console.error('Library: PlayStation import error', entry.titleId, e)
+				}
+			}
+			for (const { file, steps } of edits.values()) {
+				if (this.unloaded) return
+				const fm = (this.app.metadataCache.getFileCache(file)?.frontmatter ?? {}) as Record<string, unknown>
+				const next = plainCopy(fm)
+				for (const step of steps) step(next)
+				if (JSON.stringify(next) === JSON.stringify(fm)) continue
+				try {
+					await this.app.fileManager.processFrontMatter(file, (current: Record<string, unknown>) => {
+						for (const step of steps) step(current)
+					})
+					updated++
+				} catch (e) {
+					console.error('Library: PlayStation import error', file.path, e)
 				}
 			}
 			this.settings.psnStats = {
