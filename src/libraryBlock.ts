@@ -70,8 +70,11 @@ export class LibraryBlock extends MarkdownRenderChild {
 		}))
 	}
 
+	private renderer: LibraryRenderer | null = null
+
 	onunload(): void {
 		window.clearTimeout(this.timer)
+		this.renderer?.disconnect()
 	}
 
 	private draw(): void {
@@ -80,7 +83,9 @@ export class LibraryBlock extends MarkdownRenderChild {
 		// library-view: the tab's own styles apply inside the note too
 		const root = el.createDiv({ cls: 'library-view library-block' })
 		const query = parseBlock(this.source)
+		this.renderer?.disconnect()
 		const renderer = new LibraryRenderer(this.plugin.app, this.plugin)
+		this.renderer = renderer
 		const categories = this.plugin.settings.categories.filter(category => !query.category
 			|| [category.name, category.typeValue, categoryLabel(category)].some(name => toStr(name).toLowerCase() === query.category))
 		let cards: CardData[] = []
