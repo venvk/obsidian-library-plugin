@@ -219,6 +219,7 @@ export async function renderShareCard(app: App, fm: Frontmatter, name: string, c
 		const type = toStr(fm.Type).toLowerCase()
 		const glyph = isCollectible(fm) ? '💎'
 			: type === 'book' ? '📖'
+			: type === 'board game' ? '🎲'
 			: type === 'game' ? '🎮'
 			: type === 'music' ? '🎵'
 			: type === 'anime' ? '🎌'

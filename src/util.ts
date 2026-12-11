@@ -318,7 +318,7 @@ export type Tracking = 'progress' | 'watched' | 'both'
 
 export function trackingOf(kind: ContentType | undefined): Tracking {
 	if (kind === 'series' || kind === 'anime' || kind === 'book') return 'progress'
-	return kind === 'movie' ? 'watched' : 'both'
+	return kind === 'movie' || kind === 'boardgame' ? 'watched' : 'both'
 }
 
 export function isFinished(fm: Record<string, unknown>, kind?: ContentType): boolean {
@@ -366,7 +366,7 @@ export function isWalletAddress(val: unknown): boolean {
 export function notStarted(fm: Record<string, unknown>, kind?: ContentType): boolean {
 	if (isCollectible(fm)) return false
 	if (isFinished(fm, kind) || parseWatched(fm.Progress) > 0) return false
-	if (Number(fm.Playtime) > 0) return false
+	if (Number(fm.Playtime) > 0 || Number(fm.Plays) > 0) return false
 	const rating = fm['My Rating'] ?? fm.Rating
 	return rating === null || rating === undefined || toStr(rating).trim() === ''
 }
@@ -626,6 +626,7 @@ export function inferContentType(typeValue: string): ContentType {
 		case 'Series': return 'series'
 		case 'Book': return 'book'
 		case 'Game': return 'game'
+		case 'Board Game': return 'boardgame'
 		case 'Music': return 'music'
 		case 'Anime': return 'anime'
 		case 'Comic': return 'comic'

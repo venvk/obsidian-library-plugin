@@ -1002,6 +1002,7 @@ export class LibraryRenderer {
 			const emoji = type === 'anime' ? '🎌'
 				: type === 'comic' ? '📚'
 				: type === 'book' ? '📖'
+				: type === 'board game' ? '🎲'
 				: type === 'game' ? '🎮'
 				: type === 'music' ? '🎵'
 				: type === 'certificate' ? '🏅'
@@ -1113,12 +1114,14 @@ export class LibraryRenderer {
 		const rt = fm['Rating RT']
 		const rawg = fm['Rating RAWG']
 		const mc = fm['Rating MC']
-		if (!video && (imdb || rt || rawg || mc || myRating)) {
+		const bgg = fm['Rating BGG']
+		if (!video && (imdb || rt || rawg || mc || bgg || myRating)) {
 			const parts: string[] = []
 			if (imdb) parts.push('IMDb ' + toStr(imdb))
 			if (rt) parts.push(RATING_RT_ICON + ' ' + toStr(rt) + '%')
 			if (rawg) parts.push('RAWG ' + toStr(rawg))
 			if (mc) parts.push('MC ' + toStr(mc))
+			if (bgg) parts.push('BGG ' + toStr(bgg))
 			if (myRating) parts.push(toStr(myRating))
 			info.createDiv({ cls: 'card-rating', text: parts.join(' | ') })
 		}
