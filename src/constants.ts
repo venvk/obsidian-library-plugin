@@ -46094,6 +46094,8 @@ export interface ILibrarySettings {
 	gameHiddenHours: Record<string, number>
 	// store imports make notes only for games with playtime
 	importPlayedOnly: boolean
+	// titles in Obsidian's language by source id, for the language they were read in; '' when Wikidata has none
+	titleCache: { lang: string; titles: Record<string, string> }
 	nftDataVersion: number
 	showNftSpam: boolean
 	showNftOat: boolean
@@ -46225,6 +46227,7 @@ export const DEFAULT_SETTINGS: ILibrarySettings = {
 	gameHidden: [],
 	gameHiddenHours: {},
 	importPlayedOnly: false,
+	titleCache: { lang: '', titles: {} },
 	nftDataVersion: 0,
 	showNftSpam: false,
 	showNftOat: true,

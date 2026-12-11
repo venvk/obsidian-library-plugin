@@ -876,6 +876,50 @@ export default class LibraryPlugin extends Plugin {
 		}
 	}
 
+	private titleQueue = new Set<string>()
+	private titleRunning = false
+
+	// The title to show for a note: its name in Obsidian's language when Wikidata has one, else the note's own. Notes
+	// keep their English names; only what is shown changes. A title not looked up yet is queued and fills in later.
+	shownTitle(sourceId: string, name: string): string {
+		const id = sourceId.trim()
+		if (!/^(tt\d+|Q\d+|steam:\d+|mal:\d+|manga:\d+|bgg:\d+|\/works\/OL\d+W)$/.test(id) || /^en(-|$)/.test(this.settings.titleCache.lang)) return name
+		const local = this.settings.titleCache.titles[id]
+		if (local === undefined) {
+			this.titleQueue.add(id)
+			if (!this.titleRunning) void this.readTitles()
+			return name
+		}
+		return local && !sameTitle(local, name) ? local : name
+	}
+
+	// one Wikidata look-up a second, in the background; the library redraws as titles arrive
+	private async readTitles(): Promise<void> {
+		this.titleRunning = true
+		let fresh = 0
+		try {
+			while (this.titleQueue.size > 0 && !this.unloaded) {
+				const id = this.titleQueue.values().next().value as string
+				this.titleQueue.delete(id)
+				if (this.settings.titleCache.titles[id] !== undefined) continue
+				const local = await within(localTitle(id).catch(() => null), 15000, null)
+				if (this.unloaded) return
+				this.settings.titleCache.titles[id] = local ?? ''
+				if (local) fresh++
+				if (fresh >= 20) {
+					fresh = 0
+					await this.persistSettings()
+					this.refreshViews()
+				}
+				await this.pause(1000)
+			}
+			await this.persistSettings()
+			if (fresh > 0) this.refreshViews()
+		} finally {
+			this.titleRunning = false
+		}
+	}
+
 	// The library's notes by category, in the settings' order; a category with no notes has no group.
 	openLibrarySearch(): void {
 		const byType = new Map<string, TFile[]>()
@@ -6249,6 +6293,7 @@ export default class LibraryPlugin extends Plugin {
 		if (force) {
 			this.recommendations.delete(`${toStr(fm.Source)}:${sourceId}`)
 			this.localTitles.delete(sourceId)
+			delete this.settings.titleCache.titles[sourceId]
 			this.albumAwards.delete(sourceId)
 			this.albumAwards.delete(`${toStr(fm.Name) || file.basename}\u0000${linkLabel(toStrArray(fm.Creator)[0] ?? '')}`)
 		}
@@ -6682,16 +6727,17 @@ export default class LibraryPlugin extends Plugin {
 
 		const titleEl = createDiv()
 		titleEl.classList.add('note-header-title')
+		const shown = this.shownTitle(toStr(fm['Source ID']), name)
 		if (url) {
 			const a = createEl('a')
 			a.href = url
 			a.setAttribute('target', '_blank')
 			a.setAttribute('rel', 'noopener noreferrer')
 			a.classList.add('external-link')
-			a.setText(name)
+			a.setText(shown)
 			titleEl.appendChild(a)
 		} else {
-			titleEl.setText(name)
+			titleEl.setText(shown)
 		}
 
 		const shareBtn = createEl('button')
@@ -6728,7 +6774,8 @@ export default class LibraryPlugin extends Plugin {
 			// the source's name and its score on one plate, in the source's colour
 			scores.createSpan({ cls: `note-header-score ${cls}`, text: `${label} ${value}` })
 		}
-		this.addLocalTitle(titleEl, toStr(fm['Source ID']), name)
+		if (shown !== name) titleEl.insertBefore(createSpan({ cls: 'note-header-local-title', text: name }), titleEl.querySelector('button'))
+		else this.addLocalTitle(titleEl, toStr(fm['Source ID']), name)
 		const badges = createDiv({ cls: 'note-header-badges' })
 		renderPlatformLabels(badges, fm)
 		renderTrophies(badges, fm, 'note-header-trophies')
@@ -7211,6 +7258,7 @@ export default class LibraryPlugin extends Plugin {
 		const line = createSpan({ cls: 'note-header-local-title' })
 		titleEl.insertBefore(line, titleEl.querySelector('button'))
 		void pending.then(local => {
+			if (!this.unloaded && this.settings.titleCache.titles[sourceId] === undefined) this.settings.titleCache.titles[sourceId] = local ?? ''
 			if (!local || this.unloaded || sameTitle(local, name)) line.remove()
 			else line.setText(local)
 		})
@@ -8238,6 +8286,9 @@ export default class LibraryPlugin extends Plugin {
 		if (!Array.isArray(this.settings.gameHidden)) this.settings.gameHidden = []
 		if (!this.settings.gameHiddenHours || typeof this.settings.gameHiddenHours !== 'object') this.settings.gameHiddenHours = {}
 		if (typeof this.settings.importPlayedOnly !== 'boolean') this.settings.importPlayedOnly = false
+		const cache = this.settings.titleCache as Partial<ILibrarySettings['titleCache']> | undefined
+		const lang = getLanguage()
+		this.settings.titleCache = cache && cache.lang === lang && cache.titles && typeof cache.titles === 'object' ? { lang, titles: cache.titles } : { lang, titles: {} }
 		if (typeof this.settings.showNftOat !== 'boolean') this.settings.showNftOat = true
 		if (this.settings.nftDisplayMode !== 'all' && this.settings.nftDisplayMode !== 'collections') this.settings.nftDisplayMode = 'collections'
 		const secrets = (this.settings.keySecrets && typeof this.settings.keySecrets === 'object' ? this.settings.keySecrets : {}) as Record<string, unknown>

@@ -625,7 +625,7 @@ export class LibraryRenderer {
 				const src = coverSrc(this.app, coverValue(card.fm, this.plugin.settings.coverProperty))
 				if (src) row.createEl('img', { cls: 'library-soon-cover', attr: { src } })
 				const text = row.createDiv({ cls: 'library-soon-text' })
-				text.createDiv({ cls: 'library-soon-name', text: card.name })
+				text.createDiv({ cls: 'library-soon-name', text: this.plugin.shownTitle(toStr(card.fm['Source ID']), card.name) })
 				text.createDiv({ cls: 'library-soon-when', text: [label || tr('diary.finished'), relativeDay(date, today)].join(' · ') })
 				const openCard = (): void => { void this.app.workspace.getLeaf(false).openFile(card.file) }
 				row.addEventListener('click', openCard)
@@ -758,7 +758,7 @@ export class LibraryRenderer {
 			const src = coverSrc(this.app, coverValue(card.fm, settings.coverProperty))
 			if (src) row.createEl('img', { cls: 'library-soon-cover', attr: { src } })
 			const text = row.createDiv({ cls: 'library-soon-text' })
-			text.createDiv({ cls: 'library-soon-name', text: card.name })
+			text.createDiv({ cls: 'library-soon-name', text: this.plugin.shownTitle(toStr(card.fm['Source ID']), card.name) })
 			text.createDiv({ cls: 'library-soon-when', text: airingLabel(airing) })
 			row.addEventListener('click', () => { void this.app.workspace.getLeaf(false).openFile(card.file) })
 		}
@@ -1078,13 +1078,15 @@ export class LibraryRenderer {
 		const video = toStr(fm.Source) === 'youtube'
 
 		// covers only: the name stays reachable on hover
+		const shown = this.plugin.shownTitle(toStr(fm['Source ID']), card.name)
 		if (!this.plugin.settings.showCardInfo) {
-			cardEl.setAttr('title', card.name)
+			cardEl.setAttr('title', shown)
 			cardEl.addClass('is-cover-only')
 			return
 		}
 		const info = cardEl.createDiv({ cls: 'card-info' })
-		info.createDiv({ cls: 'card-title', text: card.name })
+		const title = info.createDiv({ cls: 'card-title', text: shown })
+		if (shown !== card.name) title.setAttr('title', card.name)
 
 		const author = toStrArray(fm.Author || fm.Creator || fm.Director || fm.Artist).map(linkLabel).join(', ')
 		if (author) info.createDiv({ cls: 'card-author', text: author })
