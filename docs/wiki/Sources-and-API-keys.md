@@ -8,6 +8,7 @@ Every kind of title is searched in open sources that need no key:
 | Anime | MyAnimeList, AniList, Kitsu |
 | Comics | Wikidata; AniList for manga, manhwa, and light novels |
 | Music | Deezer |
+| Board games | Wikidata, then BoardGameGeek for the details |
 | Collections | TCGdex, Scryfall and YGOPRODeck |
 
 Anime results come from all three sites at once, MyAnimeList's first. A title two sites list shows once.

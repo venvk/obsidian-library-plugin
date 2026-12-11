@@ -79,6 +79,12 @@ The import brings the games you own on EA App / Origin, with:
 
 In the note header, each platform plate displays its own hours (such as `EA App · 4h 30m`), and the time row shows the sum across all platforms with a breakdown on hover.
 
+## Games you don't want
+
+The stores bring in your whole library. Delete the note of a game you don't want, and later imports leave it out. Library remembers the hours the game had when you deleted it: once the store counts more, because you started playing it, the game comes back. Deleting one of two notes for the same game hides nothing.
+
+Turn on Played games only in Settings > Library > Connectors > Games, and games with no playtime are not imported at all. A game comes in as soon as you play it. EA App reports no hours for some games, so those still come in.
+
 ## Statistics
 
 In Settings > Library > Statistics, Add top offers each connected platform:

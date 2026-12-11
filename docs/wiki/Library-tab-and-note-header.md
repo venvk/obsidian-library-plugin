@@ -34,7 +34,7 @@ Pick the same sort again to reverse it. Sort and filters are remembered per sect
 
 ### A card
 
-A card shows the cover (square for music, as album covers are, wide for videos), title, creator, year, and ratings (IMDb, Rotten Tomatoes 🍅, RAWG, Metacritic, and your score). A [[YouTube]] video shows the day it came out instead of the year, and its likes and dislikes, then its views, instead of ratings; your own like or dislike is filled in green or red. Depending on the note it also has:
+A card shows the cover (square for music, as album covers are, wide for videos), title, creator, year, and ratings (IMDb, Rotten Tomatoes 🍅, RAWG, Metacritic, BoardGameGeek, and your score). With Obsidian in another language, the title is the one Wikidata gives in that language, and the note's own name shows on hover. A [[YouTube]] video shows the day it came out instead of the year, and its likes and dislikes, then its views, instead of ratings; your own like or dislike is filled in green or red. Depending on the note it also has:
 
 - platform marks on the cover for games and for titles from Netflix and YouTube;
 - trophy counts for PlayStation games;
@@ -51,7 +51,7 @@ Soon lists the next episodes of the series and anime you are watching, with thei
 
 ## The note header
 
-A library note shows a header above its text: the cover, creator, cast, years, seasons, the next episode's air date, genres, awards from Wikidata, runtime, last played, ratings, your score, and your progress. The header is drawn on screen; the text of the note stays as you wrote it.
+A library note shows a header above its text: the cover, creator, cast, years, seasons, the next episode's air date, genres, awards from Wikidata, runtime, last played, ratings, your score, and your progress. The header is drawn on screen; the text of the note stays as you wrote it. With Obsidian in another language, the title is shown in that language when Wikidata has it, with the note's own name beside it. Titles are looked up in the background, one a second, and kept for that language; notes keep their names.
 
 The header arranges itself by the width of the note's pane, not of the window, so a split pane narrows it. With Readable line length on, the text stays a narrow column and the header still takes the pane's width, up to 1500 px:
 

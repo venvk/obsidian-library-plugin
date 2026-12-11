@@ -24,7 +24,7 @@
 ## What it does
 
 - One note per title. The cover, year, genres, creators, cast, ratings and trailer sit in its properties (frontmatter), where Bases, Dataview and other plugins can read them. Set your own rating with five stars: each half star is one point out of 10, written to `My Rating`; click the same rating again to clear it.
-- A note opens with a header drawn from its properties: the cover, the trailer and the details side by side when the pane is wide, one column on a phone, with your stars and the IMDb, Rotten Tomatoes, RAWG and Metacritic scores on top. It shows what the title is about, in your language when the source or Wikipedia has it, in English otherwise; the text is kept in the note as a folded Description callout. After you switch Obsidian's language, each note gets its description in the new one the next time you open it. A Refresh button looks everything up again, takes the source's current gallery and trailer, and leaves your other edits alone.
+- A note opens with a header drawn from its properties: the cover, the trailer and the details side by side when the pane is wide, one column on a phone, with your stars and the IMDb, Rotten Tomatoes, RAWG, Metacritic and BoardGameGeek scores on top. It shows what the title is about, in your language when the source or Wikipedia has it, in English otherwise; the text is kept in the note as a folded Description callout. After you switch Obsidian's language, each note gets its description in the new one the next time you open it. A Refresh button looks everything up again, takes the source's current gallery and trailer, and leaves your other edits alone.
 - Episode and chapter lists sit at the top of the note. Tick them off as you go, rate them, and see when the next episode airs. A book's chapter list can be edited with the pencil, and each chapter's notes button opens a section with its name in the note body for quotes and thoughts.
 - Search your library by title, creator or id: results come grouped by category, with covers.
 - The Library tab has a section per kind of media, with filters, sorting by rating, date or progress, an "Up next" shelf and a "Soon" list with the air dates of new episodes. In Settings > Categories, move the Soon list and Up next shelf between categories by dragging, or with arrows on phones; the Library tab follows that order. Searching a book also finds its audiobooks from Audible, Apple Books, LibriVox and the Internet Archive, no key needed, and their listening time counts in the statistics. A book note marks its format (paper, ebook, audiobook) with buttons under the title, saved to `Format`, and the Books filter can show one format.
@@ -40,6 +40,8 @@
 - Genres, creators and actors are links. Open Horror and a canvas shows the covers of every horror title in your library, by category.
 - Searching a book also finds its audiobooks, with their length. Listening time counts in the statistics. Paste an ISBN, with or without hyphens, to find that exact edition, with its own cover and page count.
 - Paste a wallet address and its NFTs arrive as notes, from 33 networks, with no key: pictures, dates, transactions and the project's links. Details in the [wiki](https://github.com/venvk/obsidian-library-plugin/wiki/NFT).
+- A Board games category finds games by their name in any language and fills in designers, publishers, player count, play time, age, BoardGameGeek rating and complexity, no account needed.
+- With Obsidian in another language, cards, the note header, Soon and the diary show each title in that language when Wikidata has it, with the original next to it or on hover. Note names and properties stay in English.
 - Works on desktop and mobile, in every Obsidian language.
 
 ## Getting started
@@ -66,10 +68,11 @@ Connect an account in the plugin settings. Your lists arrive as notes, and anime
 - <img src="assets/connectors/nintendo.svg" width="18" height="18" alt=""> **Nintendo Switch**: played games and playtime
 - <img src="assets/connectors/epic.svg" width="18" height="18" alt=""> **Epic Games**: library and store links
 - <img src="assets/connectors/ea.svg" width="18" height="18" alt=""> **EA App**: library and playtime from your sessions
+- **BoardGameGeek**: your collection, ratings and plays into Board games; a game with plays counts as finished
 - <img src="assets/connectors/claude.svg" width="18" height="18" alt=""> **Claude Academy**: your completion badges, with their pictures and verification codes, into Certificates; sign in with your email and the code Claude sends
 - <img src="assets/connectors/google.svg" width="18" height="18" alt=""> **Google for Education**: your certificates, such as Gemini Academy, with their pictures and dates, into Certificates; sign in with Google
 
-Connect more than one account of a service with the add-account button next to it: lists and scores come in from every account, and changes from your notes go back to the first one. Imports run once a day on desktop. Your own scores are never overwritten, and progress never moves backwards. IMDb, Netflix, YouTube, PlayStation, Steam, Nintendo, Epic Games, EA App, Claude Academy and Google for Education work on desktop only. Trakt also signs in and sends changes from mobile. When you delete a note, the plugin asks whether to remove the title from the connected sites too.
+Connect more than one account of a service with the add-account button next to it: lists and scores come in from every account, and changes from your notes go back to the first one. Imports run once a day on desktop. Your own scores are never overwritten, and progress never moves backwards. IMDb, Netflix, YouTube, PlayStation, Steam, Nintendo, Epic Games, EA App, BoardGameGeek, Claude Academy and Google for Education work on desktop only. The game stores bring in your whole library: delete the note of a game you don't want and it stays out until the store counts more hours on it, or turn on Played games only to skip games you never started. Trakt also signs in and sends changes from mobile. When you delete a note, the plugin asks whether to remove the title from the connected sites too.
 
 ## Sources
 
@@ -83,6 +86,7 @@ Each category searches open sources. An API key adds richer data, and its servic
 | Anime, manga | AniList, MyAnimeList, Kitsu | None |
 | Comics | Wikidata, AniList | [Comic Vine](https://comicvine.gamespot.com/api/) |
 | Music | Deezer | None |
+| Board games | Wikidata, BoardGameGeek | None |
 
 Anime and manga notes take English, romaji or original names, as you choose in the settings. Titles marked adult stay out of search until you turn them on.
 
