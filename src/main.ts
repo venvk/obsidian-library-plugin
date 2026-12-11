@@ -328,7 +328,7 @@ export default class LibraryPlugin extends Plugin {
 	// NFT notes by path, to know the token of a note once it is deleted; and the ones the import trashes itself
 	private nftPaths = new Map<string, NftTrackInfo>()
 	private nftTrashing = new Set<string>()
-	private gamePaths = new Map<string, string[]>()
+	private gamePaths = new Map<string, { keys: string[]; hours: number }>()
 	// tokens whose page held no transfer, not asked again this session
 	private nftNoTransfers = new Set<string>()
 	private nftImageCache = new Map<string, string>()
@@ -473,9 +473,9 @@ export default class LibraryPlugin extends Plugin {
 			this.registerInterval(window.setTimeout(() => void this.fillAudiobookTimes(), 20000))
 			// a token note you delete marks its token as spam for later imports; the import's own trashing does not count
 			this.registerEvent(this.app.vault.on('delete', (file) => {
-				const keys = this.gamePaths.get(file.path)
+				const game = this.gamePaths.get(file.path)
 				this.gamePaths.delete(file.path)
-				if (keys) this.hideGame(keys)
+				if (game) this.hideGame(game.keys, game.hours)
 				const info = this.nftPaths.get(file.path)
 				this.nftPaths.delete(file.path)
 				if (!info || this.nftTrashing.delete(file.path)) return
@@ -501,10 +501,10 @@ export default class LibraryPlugin extends Plugin {
 				if (changed) void this.saveSettings()
 			}))
 			this.registerEvent(this.app.vault.on('rename', (file, oldPath) => {
-				const keys = this.gamePaths.get(oldPath)
-				if (keys) {
+				const game = this.gamePaths.get(oldPath)
+				if (game) {
 					this.gamePaths.delete(oldPath)
-					this.gamePaths.set(file.path, keys)
+					this.gamePaths.set(file.path, game)
 				}
 				const info = this.nftPaths.get(oldPath)
 				if (!info) return
@@ -1159,7 +1159,7 @@ export default class LibraryPlugin extends Plugin {
 						updated++
 						continue
 					}
-					if (this.gameHiddenFor(sourceId, cleanName)) continue
+					if (this.skipGame(sourceId, cleanName, hours)) continue
 					const meta = await provider.fetch(sourceId, 'game') ?? {
 						fields: { Name: cleanName, URL: url, Cover: `https://cdn.cloudflare.steamstatic.com/steam/apps/${String(game.appId)}/header.jpg` },
 						progressTotal: null,
@@ -2937,25 +2937,37 @@ export default class LibraryPlugin extends Plugin {
 	private trackGame(file: TFile): void {
 		const fm = this.app.metadataCache.getFileCache(file)?.frontmatter
 		const keys = fm ? gameStoreKeys(fm, file.basename) : []
-		if (keys.length > 0) this.gamePaths.set(file.path, keys)
+		if (keys.length > 0) this.gamePaths.set(file.path, { keys, hours: Number(fm?.Playtime) || 0 })
 		else this.gamePaths.delete(file.path)
 	}
 
-	// a key another note still holds stays open: removing one of two duplicates hides nothing
-	private hideGame(keys: string[]): void {
+	// a key another note still holds stays open: removing one of two duplicates hides nothing. The hours played by
+	// then are kept, so a game you start playing later comes back.
+	private hideGame(keys: string[], hours: number): void {
 		const held = new Set<string>()
-		for (const other of this.gamePaths.values()) for (const key of other) held.add(key)
+		for (const other of this.gamePaths.values()) for (const key of other.keys) held.add(key)
 		let changed = false
 		for (const key of keys) {
-			if (held.has(key) || this.settings.gameHidden.indexOf(key) >= 0) continue
-			this.settings.gameHidden.push(key)
+			if (held.has(key)) continue
+			if (this.settings.gameHidden.indexOf(key) < 0) this.settings.gameHidden.push(key)
+			this.settings.gameHiddenHours[key] = hours
 			changed = true
 		}
 		if (changed) void this.saveSettings()
 	}
 
-	private gameHiddenFor(sourceId: string, name: string): boolean {
-		return gameKeyOf(sourceId, name).some(key => this.settings.gameHidden.indexOf(key) >= 0)
+	// A deleted game stays out until the store counts more hours than it had when its note went; one deleted before
+	// hours were kept stays out. With "played games only", a game with no hours at all is not made.
+	private skipGame(sourceId: string, name: string, hours: number | null): boolean {
+		if (this.settings.importPlayedOnly && hours === 0) return true
+		const hidden = gameKeyOf(sourceId, name).filter(key => this.settings.gameHidden.indexOf(key) >= 0)
+		if (hidden.length === 0) return false
+		const before = Math.max(...hidden.map(key => this.settings.gameHiddenHours[key] ?? Infinity))
+		if (hours === null || hours <= before) return true
+		this.settings.gameHidden = this.settings.gameHidden.filter(key => hidden.indexOf(key) < 0)
+		for (const key of hidden) delete this.settings.gameHiddenHours[key]
+		void this.saveSettings()
+		return false
 	}
 
 	private trackNft(file: TFile): void {
@@ -4524,7 +4536,7 @@ export default class LibraryPlugin extends Plugin {
 						updated++
 						continue
 					}
-					if (this.gameHiddenFor(`nintendo:${titleId || name}`, name)) continue
+					if (this.skipGame(`nintendo:${titleId || name}`, name, hours)) continue
 					if (!category) category = await this.categoryFor('game')
 					const fields: Record<string, unknown> = {}
 					if (titleId) fields['Nintendo ID'] = titleId
@@ -4637,7 +4649,7 @@ export default class LibraryPlugin extends Plugin {
 						updated++
 						continue
 					}
-					if (this.gameHiddenFor(sourceId, cleanTitle)) continue
+					if (this.skipGame(sourceId, cleanTitle, game.playtimeHours ?? null)) continue
 					if (!category) category = await this.categoryFor('game')
 					const fields: Record<string, unknown> = {}
 					if (url) fields.URL = url
@@ -4751,7 +4763,7 @@ export default class LibraryPlugin extends Plugin {
 						updated++
 						continue
 					}
-					if (this.gameHiddenFor(sourceId, cleanTitle)) continue
+					if (this.skipGame(sourceId, cleanTitle, game.playtimeHours ?? null)) continue
 					if (!category) category = await this.categoryFor('game')
 					const fields: Record<string, unknown> = {}
 					if (game.imageUrl) fields[this.fieldTarget('Cover')] = game.imageUrl
@@ -4887,7 +4899,7 @@ export default class LibraryPlugin extends Plugin {
 						continue
 					}
 					// the note is made at once from what PSN gave; genres/creators/trailer come later (psnLookUp)
-					if (this.gameHiddenFor(sourceId, cleanTitle)) continue
+					if (this.skipGame(sourceId, cleanTitle, entry.minutes === null ? 0 : playtimeHours(entry.minutes))) continue
 					if (!category) category = await this.categoryFor('game')
 					const note = { fields: { Name: cleanTitle }, progressTotal: null, imdbId: null }
 					if (since) fields.Date = since
@@ -8224,6 +8236,8 @@ export default class LibraryPlugin extends Plugin {
 		if (typeof this.settings.showNftSpam !== 'boolean') this.settings.showNftSpam = false
 		if (!Array.isArray(this.settings.nftHidden)) this.settings.nftHidden = []
 		if (!Array.isArray(this.settings.gameHidden)) this.settings.gameHidden = []
+		if (!this.settings.gameHiddenHours || typeof this.settings.gameHiddenHours !== 'object') this.settings.gameHiddenHours = {}
+		if (typeof this.settings.importPlayedOnly !== 'boolean') this.settings.importPlayedOnly = false
 		if (typeof this.settings.showNftOat !== 'boolean') this.settings.showNftOat = true
 		if (this.settings.nftDisplayMode !== 'all' && this.settings.nftDisplayMode !== 'collections') this.settings.nftDisplayMode = 'collections'
 		const secrets = (this.settings.keySecrets && typeof this.settings.keySecrets === 'object' ? this.settings.keySecrets : {}) as Record<string, unknown>

@@ -657,6 +657,8 @@ export const I18N: Record<SupportedLocale, Record<string, string>> = {
 		'site.youtube.loginTitle': 'Sign in to YouTube',
 		'site.imdb.loginTitle': 'Sign in to IMDb',
 		'site.bgg.loginTitle': 'Sign in to BoardGameGeek',
+		'settings.playedOnly.name': 'Played games only',
+		'settings.playedOnly.desc': 'Steam, PlayStation, Nintendo, Epic and EA bring in only games with playtime. A game you start later comes in then, and so does a deleted one you play again.',
 		'settings.bgg.desc': 'Your BoardGameGeek collection, ratings and plays arrive in the Board games category, and changes follow every day. Desktop only.',
 		'site.netflix.loginTitle': 'Sign in to Netflix',
 		'notice.site.desktopOnly': 'Signing in to {site} works in Obsidian on desktop',
@@ -46088,6 +46090,10 @@ export interface ILibrarySettings {
 	nftHidden: string[]
 	// games whose note you deleted: a library import does not make them again
 	gameHidden: string[]
+	// hours a deleted game had when its note went: more on a later import brings it back
+	gameHiddenHours: Record<string, number>
+	// store imports make notes only for games with playtime
+	importPlayedOnly: boolean
 	nftDataVersion: number
 	showNftSpam: boolean
 	showNftOat: boolean
@@ -46217,6 +46223,8 @@ export const DEFAULT_SETTINGS: ILibrarySettings = {
 	nftLastImport: 0,
 	nftHidden: [],
 	gameHidden: [],
+	gameHiddenHours: {},
+	importPlayedOnly: false,
 	nftDataVersion: 0,
 	showNftSpam: false,
 	showNftOat: true,

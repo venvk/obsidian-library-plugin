@@ -584,6 +584,18 @@ export class LibrarySettingTab extends PluginSettingTab {
 					{ name: "Epic Games", desc: tr("settings.epic.desc"), render: (row) => this.epicAccount(row) },
 					{ name: "EA App", desc: tr("settings.ea.desc"), render: (row) => this.eaAccount(row) },
 					{ name: "BoardGameGeek", desc: tr("settings.bgg.desc"), render: (row) => this.siteAccount(row, "bgg") },
+					{
+						name: tr("settings.playedOnly.name"),
+						desc: tr("settings.playedOnly.desc"),
+						render: (row) => {
+							row.addToggle((toggle) =>
+								toggle.setValue(this.plugin.settings.importPlayedOnly).onChange(async (value) => {
+									this.plugin.settings.importPlayedOnly = value;
+									await this.plugin.saveSettings();
+								}),
+							);
+						},
+					},
 				],
 			},
 			...categories,
