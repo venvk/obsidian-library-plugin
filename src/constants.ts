@@ -45502,6 +45502,8 @@ export interface ILibrarySettings {
 	nftLastImport: number
 	// tokens whose note you deleted: an import brings them back as spam
 	nftHidden: string[]
+	// games whose note you deleted: a library import does not make them again
+	gameHidden: string[]
 	nftDataVersion: number
 	showNftSpam: boolean
 	showNftOat: boolean
@@ -45630,6 +45632,7 @@ export const DEFAULT_SETTINGS: ILibrarySettings = {
 	openseaApiKey: '',
 	nftLastImport: 0,
 	nftHidden: [],
+	gameHidden: [],
 	nftDataVersion: 0,
 	showNftSpam: false,
 	showNftOat: true,

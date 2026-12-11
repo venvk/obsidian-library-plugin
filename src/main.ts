@@ -112,6 +112,8 @@ import {
 	sameTitle,
 	cleanGameTitle,
 	findGameNote,
+	gameKeyOf,
+	gameStoreKeys,
 	addPlatform,
 	dropPlatforms,
 	exactHours,
@@ -325,6 +327,7 @@ export default class LibraryPlugin extends Plugin {
 	// NFT notes by path, to know the token of a note once it is deleted; and the ones the import trashes itself
 	private nftPaths = new Map<string, NftTrackInfo>()
 	private nftTrashing = new Set<string>()
+	private gamePaths = new Map<string, string[]>()
 	// tokens whose page held no transfer, not asked again this session
 	private nftNoTransfers = new Set<string>()
 	private nftImageCache = new Map<string, string>()
@@ -459,12 +462,18 @@ export default class LibraryPlugin extends Plugin {
 		this.registerEvent(this.app.workspace.on('layout-change', () => { banner() }))
 		this.app.workspace.onLayoutReady(() => {
 			if (this.unloaded) return
-			for (const file of this.app.vault.getMarkdownFiles()) this.trackNft(file)
+			for (const file of this.app.vault.getMarkdownFiles()) {
+				this.trackNft(file)
+				this.trackGame(file)
+			}
 			// only where NFTs are read: nothing to tidy without wallets, and a phone leaves the notes to the desktop
 			if (Platform.isDesktopApp && walletPairs(this.settings.nftWallets).length > 0) this.registerInterval(window.setTimeout(() => void this.consolidateNftNotes(false), 45000))
 			this.registerInterval(window.setTimeout(() => void this.fillAudiobookTimes(), 20000))
 			// a token note you delete marks its token as spam for later imports; the import's own trashing does not count
 			this.registerEvent(this.app.vault.on('delete', (file) => {
+				const keys = this.gamePaths.get(file.path)
+				this.gamePaths.delete(file.path)
+				if (keys) this.hideGame(keys)
 				const info = this.nftPaths.get(file.path)
 				this.nftPaths.delete(file.path)
 				if (!info || this.nftTrashing.delete(file.path)) return
@@ -490,6 +499,11 @@ export default class LibraryPlugin extends Plugin {
 				if (changed) void this.saveSettings()
 			}))
 			this.registerEvent(this.app.vault.on('rename', (file, oldPath) => {
+				const keys = this.gamePaths.get(oldPath)
+				if (keys) {
+					this.gamePaths.delete(oldPath)
+					this.gamePaths.set(file.path, keys)
+				}
 				const info = this.nftPaths.get(oldPath)
 				if (!info) return
 				this.nftPaths.delete(oldPath)
@@ -499,6 +513,7 @@ export default class LibraryPlugin extends Plugin {
 			this.registerEvent(
 				this.app.metadataCache.on('changed', (file) => {
 					this.trackNft(file)
+					this.trackGame(file)
 					if (this.app.workspace.getActiveFile()?.path === file.path) banner()
 					if (this.syncingLinks.has(file.path)) return
 					if (isTemplateFile(file.path)) return
@@ -1142,6 +1157,7 @@ export default class LibraryPlugin extends Plugin {
 						updated++
 						continue
 					}
+					if (this.gameHiddenFor(sourceId, cleanName)) continue
 					const meta = await provider.fetch(sourceId, 'game') ?? {
 						fields: { Name: cleanName, URL: url, Cover: `https://cdn.cloudflare.steamstatic.com/steam/apps/${String(game.appId)}/header.jpg` },
 						progressTotal: null,
@@ -2844,6 +2860,30 @@ export default class LibraryPlugin extends Plugin {
 		}
 	}
 
+	private trackGame(file: TFile): void {
+		const fm = this.app.metadataCache.getFileCache(file)?.frontmatter
+		const keys = fm ? gameStoreKeys(fm, file.basename) : []
+		if (keys.length > 0) this.gamePaths.set(file.path, keys)
+		else this.gamePaths.delete(file.path)
+	}
+
+	// a key another note still holds stays open: removing one of two duplicates hides nothing
+	private hideGame(keys: string[]): void {
+		const held = new Set<string>()
+		for (const other of this.gamePaths.values()) for (const key of other) held.add(key)
+		let changed = false
+		for (const key of keys) {
+			if (held.has(key) || this.settings.gameHidden.indexOf(key) >= 0) continue
+			this.settings.gameHidden.push(key)
+			changed = true
+		}
+		if (changed) void this.saveSettings()
+	}
+
+	private gameHiddenFor(sourceId: string, name: string): boolean {
+		return gameKeyOf(sourceId, name).some(key => this.settings.gameHidden.indexOf(key) >= 0)
+	}
+
 	private trackNft(file: TFile): void {
 		const fm = this.app.metadataCache.getFileCache(file)?.frontmatter
 		if (!fm) return
@@ -4409,6 +4449,7 @@ export default class LibraryPlugin extends Plugin {
 						updated++
 						continue
 					}
+					if (this.gameHiddenFor(`nintendo:${titleId || name}`, name)) continue
 					if (!category) category = await this.categoryFor('game')
 					const fields: Record<string, unknown> = {}
 					if (titleId) fields['Nintendo ID'] = titleId
@@ -4521,6 +4562,7 @@ export default class LibraryPlugin extends Plugin {
 						updated++
 						continue
 					}
+					if (this.gameHiddenFor(sourceId, cleanTitle)) continue
 					if (!category) category = await this.categoryFor('game')
 					const fields: Record<string, unknown> = {}
 					if (url) fields.URL = url
@@ -4634,6 +4676,7 @@ export default class LibraryPlugin extends Plugin {
 						updated++
 						continue
 					}
+					if (this.gameHiddenFor(sourceId, cleanTitle)) continue
 					if (!category) category = await this.categoryFor('game')
 					const fields: Record<string, unknown> = {}
 					if (game.imageUrl) fields[this.fieldTarget('Cover')] = game.imageUrl
@@ -4769,6 +4812,7 @@ export default class LibraryPlugin extends Plugin {
 						continue
 					}
 					// the note is made at once from what PSN gave; genres/creators/trailer come later (psnLookUp)
+					if (this.gameHiddenFor(sourceId, cleanTitle)) continue
 					if (!category) category = await this.categoryFor('game')
 					const note = { fields: { Name: cleanTitle }, progressTotal: null, imdbId: null }
 					if (since) fields.Date = since
@@ -8096,6 +8140,7 @@ export default class LibraryPlugin extends Plugin {
 		if (typeof this.settings.nftLastImport !== 'number') this.settings.nftLastImport = 0
 		if (typeof this.settings.showNftSpam !== 'boolean') this.settings.showNftSpam = false
 		if (!Array.isArray(this.settings.nftHidden)) this.settings.nftHidden = []
+		if (!Array.isArray(this.settings.gameHidden)) this.settings.gameHidden = []
 		if (typeof this.settings.showNftOat !== 'boolean') this.settings.showNftOat = true
 		if (this.settings.nftDisplayMode !== 'all' && this.settings.nftDisplayMode !== 'collections') this.settings.nftDisplayMode = 'collections'
 		const secrets = (this.settings.keySecrets && typeof this.settings.keySecrets === 'object' ? this.settings.keySecrets : {}) as Record<string, unknown>

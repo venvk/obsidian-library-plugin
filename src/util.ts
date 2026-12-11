@@ -525,6 +525,27 @@ export function cleanGameTitle(title: string): string {
 	return (tag < 0 ? plain : plain.slice(0, tag)).replace(/\s+/g, ' ').trim()
 }
 
+// What ties a game note to the stores it came from: its store ids and its title. A note you delete leaves these
+// behind, so a later library import does not make it again.
+export function gameStoreKeys(fm: Record<string, unknown>, basename: string): string[] {
+	const keys: string[] = []
+	const sourceId = toStr(fm['Source ID'])
+	if (/^(steam|psn|nintendo|epic|ea):/.test(sourceId)) keys.push(sourceId)
+	const steam = /store\.steampowered\.com\/app\/(\d+)/.exec(toStr(fm.URL))?.[1]
+	if (steam) keys.push(`steam:${steam}`)
+	if (toStr(fm['PSN ID'])) keys.push(`psn:${toStr(fm['PSN ID'])}`)
+	if (toStr(fm['Nintendo ID'])) keys.push(`nintendo:${toStr(fm['Nintendo ID'])}`)
+	if (keys.length === 0) return keys
+	const title = titleKey(toStr(fm.Name) || basename)
+	if (title) keys.push(`title:${title}`)
+	return keys.filter((key, i) => keys.indexOf(key) === i)
+}
+
+export function gameKeyOf(sourceId: string, name: string): string[] {
+	const title = titleKey(name)
+	return title ? [sourceId, `title:${title}`] : [sourceId]
+}
+
 export function findGameNote(
 	notes: TFile[],
 	app: App,
