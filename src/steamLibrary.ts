@@ -100,7 +100,7 @@ export async function steamSession(steamId: string): Promise<SteamSession | null
 	const win = activeDocument.win as Window & { createEl: typeof createEl }
 	const view = win.createEl('webview' as keyof HTMLElementTagNameMap, {
 		cls: 'library-steam-probe',
-		attr: { partition: authPartition(), src: `${WEB}/robots.txt` }
+		attr: { partition: authPartition(), src: `${WEB}/profiles/${steamId}/games/?tab=all` }
 	})
 	activeDocument.body.appendChild(view)
 	const guest = view as unknown as { executeJavaScript: (code: string) => Promise<unknown> }
@@ -122,13 +122,15 @@ export async function steamSession(steamId: string): Promise<SteamSession | null
 		return typeof answer === 'string' ? answer : ''
 	}
 
-	const until = Date.now() + 15000
-	let loaded = false
-	while (!loaded && Date.now() < until) {
+	// A full page load, not a fetch: it is what lets Steam renew an expired sign-in token on the way.
+	const until = Date.now() + 20000
+	let page = ''
+	while (Date.now() < until) {
 		await new Promise<void>(resolve => { window.setTimeout(resolve, 400) })
-		loaded = await read('document.contentType') === 'text/plain'
+		page = await read('document.readyState === "complete" ? location.pathname : ""')
+		if (page) break
 	}
-	if (!loaded) {
+	if (!page.includes('/games')) {
 		close()
 		return null
 	}
