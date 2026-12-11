@@ -1,5 +1,5 @@
 import { requestUrl } from 'obsidian'
-import { SEARCH_BUDGET_MS, within } from '../util'
+import { SEARCH_BUDGET_MS, plainText, within } from '../util'
 import type { ContentProvider, ContentType, NormalizedMetadata, SearchResult } from './types'
 import { claimValues, entities, languages, searchItems, textIn, yearIn } from './wikidata'
 
@@ -54,12 +54,6 @@ function range(min: string | undefined, max: string | undefined): string | null 
 	const b = Number(max)
 	if (!(a > 0)) return b > 0 ? String(b) : null
 	return b > a ? `${String(a)}–${String(b)}` : String(a)
-}
-
-export function plainText(html: string): string {
-	return html.replace(/<br\s*\/?>/gi, '\n').replace(/<\/p>/gi, '\n\n').replace(/<[^>]+>/g, '')
-		.replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#0?39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>')
-		.replace(/\n{3,}/g, '\n\n').trim()
 }
 
 export function boardGameFields(item: GeekItem, stats: GeekStats | null): Record<string, unknown> {
