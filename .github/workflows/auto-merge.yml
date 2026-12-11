@@ -7,10 +7,12 @@ name: Auto-merge
 # - Dependabot's patch and minor updates, squashed; major ones, and any
 #   whose type can't be read, wait for a review by hand.
 # Contributors' pull requests are left for review.
-# pull_request_target gives the token write access; no job checks out or
-# runs code from the pull request.
+# pull_request, not pull_request_target: GitHub blocks the latter by default
+# since December 2026. Branches of this repository and Dependabot's still get
+# the write token the permissions below ask for; no job checks out or runs
+# code from the pull request.
 on:
-    pull_request_target:
+    pull_request:
         types: [opened, reopened, ready_for_review]
 
 permissions: {}
