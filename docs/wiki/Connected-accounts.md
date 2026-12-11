@@ -14,6 +14,7 @@ Connect an account in Settings > Library > Connectors. Your list arrives as note
 | Nintendo Switch | Games you played and playtime | Nothing | [[Game libraries|Game-libraries]] |
 | Epic Games | Your library and store links | Nothing | [[Game libraries|Game-libraries]] |
 | EA App | Games you own, playtime from local sessions | Nothing | [[Game libraries|Game-libraries]] |
+| BoardGameGeek | Your collection: owned, rated, wished-for and played games, with your score and number of plays | Nothing | [[Frontmatter reference|Frontmatter-reference]] |
 
 No account needs a key or a developer app of your own.
 
@@ -23,7 +24,7 @@ Press Connect next to the service. On desktop, a sign-in window opens inside Obs
 
 - On mobile, AniList and MyAnimeList open your browser and ask you to paste back the address it lands on, and Kitsu asks for your email or username and password. Kitsu gets them directly; Library keeps only the sign-in token Kitsu returns.
 - Trakt shows a code to enter on trakt.tv, so it connects on mobile too.
-- IMDb, Netflix, YouTube, PlayStation, Steam, Nintendo, Epic Games, and EA App connect only in Obsidian on desktop, and their imports run there.
+- IMDb, Netflix, YouTube, PlayStation, Steam, Nintendo, Epic Games, EA App, and BoardGameGeek connect only in Obsidian on desktop, and their imports run there.
 - Nintendo asks first, because its requests pass through a third-party signing service; see [[Game libraries|Game-libraries#nintendo-switch]].
 
 ## When it syncs

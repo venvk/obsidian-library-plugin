@@ -108,6 +108,9 @@ Renaming or removing one of these breaks refresh, statistics, or sync for that n
 | `ISBN` | The ISBN | books |
 | `Trailer` | A trailer link | movies, series, anime, games |
 | `Gallery` | Still images or screenshots | movies, series, anime, games |
+| `Publisher` | Up to three publishers | board games |
+| `Players`, `Play Time`, `Min Age` | Player count and play time in minutes, as `2–5` and `30–45`; the youngest age | board games |
+| `Rating BGG`, `Weight` | BoardGameGeek rating; complexity from 1 to 5 | board games |
 
 Settings > Library > General > Skip properties keeps any of these out of notes; see [[Templates and skipped properties|Templates-and-skipped-properties]].
 
@@ -131,6 +134,8 @@ Settings > Library > General > Skip properties keeps any of these out of notes; 
 | `Views`, `Likes`, `Dislikes` | The video's counts; dislikes are an estimate from Return YouTube Dislike | YouTube |
 | `Reaction` | Your `like` or `dislike` on YouTube | YouTube |
 | `Subscribed` | Whether you are subscribed to the channel | YouTube |
+| `Owned` | Whether the game is marked as owned on BoardGameGeek | BoardGameGeek |
+| `Plays` | How many plays you logged; a game with plays is complete | BoardGameGeek |
 
 These can't be skipped. See [[Connected accounts|Connected-accounts]] for what each service changes.
 
