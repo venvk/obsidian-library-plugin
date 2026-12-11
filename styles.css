@@ -755,6 +755,11 @@ sort trigger, the chosen one in the accent colour. */
 	border: 1px solid var(--background-modifier-border);
 }
 
+.note-header-wrap .note-header-score.is-bgg {
+	background: #ff5100;
+	color: #fff;
+}
+
 .note-header-wrap .note-header-score.is-mc {
 	background: #66cc33;
 	color: #000;

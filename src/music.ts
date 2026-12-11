@@ -67,6 +67,7 @@ async function itemOf(sourceId: string, kind?: string): Promise<string | undefin
 		: /^steam:\d+$/.test(id) ? `haswbstatement:P1733=${id.slice(6)}`
 		: /^mal:\d+$/.test(id) ? `haswbstatement:P4086=${id.slice(4)}`
 		: /^manga:\d+$/.test(id) ? `haswbstatement:P8731=${id.slice(6)}`
+		: /^bgg:\d+$/.test(id) ? `haswbstatement:P2339=${id.slice(4)}`
 		: kind === 'anime' && /^\d+$/.test(id) ? `haswbstatement:P8729=${id}`
 		: work ? `haswbstatement:P648=${work}` : ''
 	return filter ? (await searchItems('', filter, 1))[0] : undefined

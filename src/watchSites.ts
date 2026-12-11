@@ -3,9 +3,9 @@
 // the user did. Settings keep the connected flag, last-import time and score echoes.
 import { authPartition } from './session'
 
-export type WatchSite = 'imdb' | 'netflix' | 'youtube' | 'claudeacademy' | 'googleedu'
+export type WatchSite = 'imdb' | 'netflix' | 'youtube' | 'claudeacademy' | 'googleedu' | 'bgg'
 
-export const SITE_NAME: Record<WatchSite, string> = { imdb: 'IMDb', netflix: 'Netflix', youtube: 'YouTube', claudeacademy: 'Claude Academy', googleedu: 'Google for Education' }
+export const SITE_NAME: Record<WatchSite, string> = { imdb: 'IMDb', netflix: 'Netflix', youtube: 'YouTube', claudeacademy: 'Claude Academy', googleedu: 'Google for Education', bgg: 'BoardGameGeek' }
 
 export interface ImdbEcho {
 	r: number
@@ -22,11 +22,16 @@ export const SITE_SIGN_IN: Record<WatchSite, string> = {
 	// Exceed LMS, where Google for Education issues its certificates, signs in with Google: the session YouTube's
 	// sign-in left leaves only the account to pick
 	googleedu: 'https://edu.exceedlms.com/authentication/google_authentication',
+	bgg: 'https://boardgamegeek.com/login',
 }
 
 // Exceed LMS comes back through its own callback, which sets the session as it loads: done once a page of
 // the site has loaded with its Log Out link
 export const EXCEED_SIGNED_IN = "location.hostname === 'edu.exceedlms.com' && document.readyState === 'complete' && !!document.querySelector('a[href*=\"/authentication/logout\"]') ? 'ok' : ''"
+
+// BoardGameGeek signs in inside the page and keeps the member in cookies a page cannot read: done once the site's own
+// account check answers signed in. One check at a time, the window polls often.
+export const BGG_SIGNED_IN = "(/(^|\\.)boardgamegeek\\.com$/.test(location.hostname) && !/^\\/login/.test(location.pathname) && document.readyState === 'complete') ? (window.__libraryBgg = window.__libraryBgg || window.fetch('/api/users/current', { credentials: 'include' }).then(r => r.json()).then(me => { window.__libraryBgg = null; return me && me.loggedIn ? 'ok' : '' }).catch(() => { window.__libraryBgg = null; return '' })) : ''"
 
 // Claude Academy signs in inside the page: done once it is back on the academy with no Sign in link left
 export const ACADEMY_SIGNED_IN = "location.hostname === 'academy.claude.com' && !/^\\/(login|oauth)/.test(location.pathname) && document.readyState === 'complete' && !document.querySelector('a[href*=\"/login\"]') && !!document.querySelector('header, nav') ? 'ok' : ''"
@@ -46,6 +51,7 @@ export function signedInAt(site: WatchSite, url: string): string | null {
 	if (site === 'youtube') return parsed.hostname === 'www.youtube.com' ? 'ok' : null
 	if (site === 'claudeacademy') return null
 	if (site === 'googleedu') return null
+	if (site === 'bgg') return null
 	return parsed.hostname === 'www.netflix.com' && /^\/(browse|[a-z]{2}(-[a-z]{2})?\/browse)(\/|$)/.test(parsed.pathname) ? 'ok' : null
 }
 
@@ -633,5 +639,55 @@ export async function netflixRate(netflixId: number, score: number): Promise<boo
 		return !answer.errors?.length && !!answer.data
 	} catch {
 		return false
+	}
+}
+
+export interface BggEntry {
+	id: string
+	name: string
+	owned: boolean
+	wishlist: boolean
+	rating: number | null
+	plays: number
+}
+
+// The member's collection, read on boardgamegeek.com as the member: the name comes from the site's account check, the list
+// from the collection API, which answers 202 while it builds a large list and is asked again until it is ready.
+const BGG_READ = `(async () => {
+	const me = await window.fetch('/api/users/current', { credentials: 'include' }).then(r => r.json()).catch(() => null);
+	if (!me) return '';
+	const user = me.loggedIn && me.username ? String(me.username) : '';
+	if (!user) return 'signed-out';
+	const url = '/xmlapi2/collection?subtype=boardgame&excludesubtype=boardgameexpansion&username=' + encodeURIComponent(user);
+	for (let i = 0; i < 8; i++) {
+		const r = await window.fetch(url, { credentials: 'include' });
+		if (r.status === 202) { await new Promise(done => setTimeout(done, 3000)); continue; }
+		if (!r.ok) return '';
+		const doc = new DOMParser().parseFromString(await r.text(), 'text/xml');
+		return JSON.stringify([...doc.querySelectorAll('item')].map(item => {
+			const status = item.querySelector('status');
+			const flag = (name) => status?.getAttribute(name) === '1';
+			const rating = Number(item.querySelector('stats rating')?.getAttribute('value') || item.querySelector('rating')?.getAttribute('value'));
+			return {
+				id: item.getAttribute('objectid') || '',
+				name: item.querySelector('name')?.textContent || '',
+				owned: flag('own'),
+				wishlist: flag('wishlist') || flag('wanttoplay') || flag('wanttobuy'),
+				rating: rating > 0 ? rating : null,
+				plays: Number(item.querySelector('numplays')?.textContent) || 0,
+			};
+		}));
+	}
+	return '';
+})().catch(() => '')`
+
+export async function bggCollection(): Promise<BggEntry[] | 'signed-out' | null> {
+	const answer = await readPage('https://boardgamegeek.com/robots.txt', BGG_READ, 60000, "document.readyState === 'complete' && document.contentType === 'text/plain'")
+	if (answer === 'signed-out') return answer
+	try {
+		const list = JSON.parse(answer) as BggEntry[]
+		return list.filter(entry => /^\d+$/.test(entry.id))
+	} catch {
+		return null
 	}
 }

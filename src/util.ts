@@ -318,7 +318,7 @@ export type Tracking = 'progress' | 'watched' | 'both'
 
 export function trackingOf(kind: ContentType | undefined): Tracking {
 	if (kind === 'series' || kind === 'anime' || kind === 'book') return 'progress'
-	return kind === 'movie' ? 'watched' : 'both'
+	return kind === 'movie' || kind === 'boardgame' ? 'watched' : 'both'
 }
 
 export function isFinished(fm: Record<string, unknown>, kind?: ContentType): boolean {
@@ -366,7 +366,7 @@ export function isWalletAddress(val: unknown): boolean {
 export function notStarted(fm: Record<string, unknown>, kind?: ContentType): boolean {
 	if (isCollectible(fm)) return false
 	if (isFinished(fm, kind) || parseWatched(fm.Progress) > 0) return false
-	if (Number(fm.Playtime) > 0) return false
+	if (Number(fm.Playtime) > 0 || Number(fm.Plays) > 0) return false
 	const rating = fm['My Rating'] ?? fm.Rating
 	return rating === null || rating === undefined || toStr(rating).trim() === ''
 }
@@ -525,6 +525,27 @@ export function cleanGameTitle(title: string): string {
 	return (tag < 0 ? plain : plain.slice(0, tag)).replace(/\s+/g, ' ').trim()
 }
 
+// What ties a game note to the stores it came from: its store ids and its title. A note you delete leaves these
+// behind, so a later library import does not make it again.
+export function gameStoreKeys(fm: Record<string, unknown>, basename: string): string[] {
+	const keys: string[] = []
+	const sourceId = toStr(fm['Source ID'])
+	if (/^(steam|psn|nintendo|epic|ea):/.test(sourceId)) keys.push(sourceId)
+	const steam = /store\.steampowered\.com\/app\/(\d+)/.exec(toStr(fm.URL))?.[1]
+	if (steam) keys.push(`steam:${steam}`)
+	if (toStr(fm['PSN ID'])) keys.push(`psn:${toStr(fm['PSN ID'])}`)
+	if (toStr(fm['Nintendo ID'])) keys.push(`nintendo:${toStr(fm['Nintendo ID'])}`)
+	if (keys.length === 0) return keys
+	const title = titleKey(toStr(fm.Name) || basename)
+	if (title) keys.push(`title:${title}`)
+	return keys.filter((key, i) => keys.indexOf(key) === i)
+}
+
+export function gameKeyOf(sourceId: string, name: string): string[] {
+	const title = titleKey(name)
+	return title ? [sourceId, `title:${title}`] : [sourceId]
+}
+
 export function findGameNote(
 	notes: TFile[],
 	app: App,
@@ -605,6 +626,7 @@ export function inferContentType(typeValue: string): ContentType {
 		case 'Series': return 'series'
 		case 'Book': return 'book'
 		case 'Game': return 'game'
+		case 'Board Game': return 'boardgame'
 		case 'Music': return 'music'
 		case 'Anime': return 'anime'
 		case 'Comic': return 'comic'

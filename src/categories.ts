@@ -8,6 +8,7 @@ export const TYPE_DEFAULTS: Record<string, string> = {
 	book: 'Book',
 	comic: 'Comic',
 	game: 'Game',
+	boardgame: 'Board Game',
 	music: 'Music',
 	anime: 'Anime',
 	collectible: 'Collectible',
@@ -15,7 +16,7 @@ export const TYPE_DEFAULTS: Record<string, string> = {
 	manual: 'Manual',
 }
 
-export const MEDIA: ContentType[] = ['movie', 'series', 'book', 'comic', 'game', 'music', 'anime', 'collectible', 'certificate', 'manual']
+export const MEDIA: ContentType[] = ['movie', 'series', 'book', 'comic', 'game', 'boardgame', 'music', 'anime', 'collectible', 'certificate', 'manual']
 
 // the video connectors' category (YouTube): fixed like the built-in ones
 export const VIDEO_CATEGORY = 'Video'
