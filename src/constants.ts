@@ -102,8 +102,10 @@ export type SupportedLocale =
 	| 'kab' | 'ml' | 'ms' | 'ne' | 'nn' | 'no' | 'or'
 	| 'af' | 'am' | 'bg' | 'ca' | 'da' | 'dv' | 'el' | 'eo' | 'eu' | 'fi' | 'ga' | 'gl' | 'hu' | 'id' | 'ka' | 'kh' | 'kn' | 'ky' | 'la' | 'lt' | 'lv'
 
-export const I18N: Record<SupportedLocale, Record<string, string>> = {
-	en: {
+// One getter per language: the engine builds only the languages asked for, not all of them at every start. Read
+// through locale() in i18n.ts, which keeps the built block.
+export const I18N: Readonly<Record<SupportedLocale, Record<string, string>>> = {
+	get en() { return {
 		'header.listened': 'Listened',
 		'header.page': 'Page',
 		'header.pages': 'Pages',
@@ -735,8 +737,8 @@ export const I18N: Record<SupportedLocale, Record<string, string>> = {
 		'settings.youtubeShorts.name': 'Include YouTube Shorts',
 		'settings.youtubeShorts.desc': 'Include short videos under 60 seconds in the Video category.',
 		'settings.default.audiobook': 'Audiobooks',
-	},
-	ru: {
+	} },
+	get ru() { return {
 		'header.listened': 'Прослушано',
 		'header.page': 'Страница',
 		'header.pages': 'Страниц',
@@ -1369,8 +1371,8 @@ export const I18N: Record<SupportedLocale, Record<string, string>> = {
 		'settings.youtubeShorts.name': 'Импортировать YouTube Shorts',
 		'settings.youtubeShorts.desc': 'Добавлять короткие видео длительностью до 60 секунд в категорию «Видео».',
 		'settings.default.audiobook': 'Аудиокниги',
-	},
-	de: {
+	} },
+	get de() { return {
 		'header.listened': 'Gehört',
 		'header.page': 'Seite',
 		'header.pages': 'Seiten',
@@ -2003,8 +2005,8 @@ export const I18N: Record<SupportedLocale, Record<string, string>> = {
 		'collection.issuer': 'Issuer',
 		'collection.value': 'Face value',
 		'collection.composition': 'Composition',
-	},
-	es: {
+	} },
+	get es() { return {
 		'header.listened': 'Escuchado',
 		'header.page': 'Página',
 		'header.pages': 'Páginas',
@@ -2637,8 +2639,8 @@ export const I18N: Record<SupportedLocale, Record<string, string>> = {
 		'collection.issuer': 'Issuer',
 		'collection.value': 'Face value',
 		'collection.composition': 'Composition',
-	},
-	fr: {
+	} },
+	get fr() { return {
 		'header.listened': 'Écouté',
 		'header.page': 'Page',
 		'header.pages': 'Pages',
@@ -3271,8 +3273,8 @@ export const I18N: Record<SupportedLocale, Record<string, string>> = {
 		'collection.issuer': 'Issuer',
 		'collection.value': 'Face value',
 		'collection.composition': 'Composition',
-	},
-	zh: {
+	} },
+	get zh() { return {
 		'header.listened': '已收听',
 		'header.page': '页',
 		'header.pages': '页数',
@@ -3905,8 +3907,8 @@ export const I18N: Record<SupportedLocale, Record<string, string>> = {
 		'collection.issuer': 'Issuer',
 		'collection.value': 'Face value',
 		'collection.composition': 'Composition',
-	},
-	ar: {
+	} },
+	get ar() { return {
 		'header.listened': 'تم الاستماع',
 		'header.page': 'الصفحة',
 		'header.pages': 'الصفحات',
@@ -4539,8 +4541,8 @@ export const I18N: Record<SupportedLocale, Record<string, string>> = {
 		'collection.issuer': 'Issuer',
 		'collection.value': 'Face value',
 		'collection.composition': 'Composition',
-	},
-	he: {
+	} },
+	get he() { return {
 		'header.listened': 'הושמע',
 		'header.page': 'דף',
 		'header.pages': 'דפים',
@@ -5173,9 +5175,9 @@ export const I18N: Record<SupportedLocale, Record<string, string>> = {
 		'collection.issuer': 'Issuer',
 		'collection.value': 'Face value',
 		'collection.composition': 'Composition',
-	},
+	} },
 
-	uk: {
+	get uk() { return {
 		'header.listened': 'Прослухано',
 		'header.page': 'Сторінка',
 		'header.pages': 'Сторінки',
@@ -5805,9 +5807,9 @@ export const I18N: Record<SupportedLocale, Record<string, string>> = {
 		'collection.issuer': 'Issuer',
 		'collection.value': 'Face value',
 		'collection.composition': 'Composition',
-	},
+	} },
 
-	ja: {
+	get ja() { return {
 		'header.listened': '再生済み',
 		'header.page': 'ページ',
 		'header.pages': 'ページ',
@@ -6437,9 +6439,9 @@ export const I18N: Record<SupportedLocale, Record<string, string>> = {
 		'collection.issuer': 'Issuer',
 		'collection.value': 'Face value',
 		'collection.composition': 'Composition',
-	},
+	} },
 
-	tl: {
+	get tl() { return {
 		'header.listened': 'Napakinggan',
 		'header.page': 'Pahina',
 		'header.pages': 'Mga pahina',
@@ -7069,9 +7071,9 @@ export const I18N: Record<SupportedLocale, Record<string, string>> = {
 		'collection.issuer': 'Issuer',
 		'collection.value': 'Face value',
 		'collection.composition': 'Composition',
-	},
+	} },
 
-	ko: {
+	get ko() { return {
 		'header.listened': '들은 시간',
 		'header.page': '페이지',
 		'header.pages': '페이지',
@@ -7701,9 +7703,9 @@ export const I18N: Record<SupportedLocale, Record<string, string>> = {
 		'collection.issuer': 'Issuer',
 		'collection.value': 'Face value',
 		'collection.composition': 'Composition',
-	},
+	} },
 
-	nl: {
+	get nl() { return {
 		'header.listened': 'Geluisterd',
 		'header.page': 'Pagina',
 		'header.pages': 'Pagina\'s',
@@ -8333,9 +8335,9 @@ export const I18N: Record<SupportedLocale, Record<string, string>> = {
 		'collection.issuer': 'Issuer',
 		'collection.value': 'Face value',
 		'collection.composition': 'Composition',
-	},
+	} },
 
-	cs: {
+	get cs() { return {
 		'header.listened': 'Poslechnuto',
 		'header.page': 'Stránka',
 		'header.pages': 'Stránky',
@@ -8965,9 +8967,9 @@ export const I18N: Record<SupportedLocale, Record<string, string>> = {
 		'collection.issuer': 'Issuer',
 		'collection.value': 'Face value',
 		'collection.composition': 'Composition',
-	},
+	} },
 
-	hr: {
+	get hr() { return {
 		'header.listened': 'Poslušano',
 		'header.page': 'Stranica',
 		'header.pages': 'Stranice',
@@ -9597,9 +9599,9 @@ export const I18N: Record<SupportedLocale, Record<string, string>> = {
 		'collection.issuer': 'Issuer',
 		'collection.value': 'Face value',
 		'collection.composition': 'Composition',
-	},
+	} },
 
-	hi: {
+	get hi() { return {
 		'header.listened': 'सुना गया',
 		'header.page': 'पृष्ठ',
 		'header.pages': 'पृष्ठ',
@@ -10229,9 +10231,9 @@ export const I18N: Record<SupportedLocale, Record<string, string>> = {
 		'collection.issuer': 'Issuer',
 		'collection.value': 'Face value',
 		'collection.composition': 'Composition',
-	},
+	} },
 
-	bn: {
+	get bn() { return {
 		'header.listened': 'শোনা হয়েছে',
 		'header.page': 'পৃষ্ঠা',
 		'header.pages': 'পৃষ্ঠাগুলো',
@@ -10861,9 +10863,9 @@ export const I18N: Record<SupportedLocale, Record<string, string>> = {
 		'collection.issuer': 'Issuer',
 		'collection.value': 'Face value',
 		'collection.composition': 'Composition',
-	},
+	} },
 
-	vi: {
+	get vi() { return {
 		'header.listened': 'Đã nghe',
 		'header.page': 'Trang',
 		'header.pages': 'Trang',
@@ -11493,9 +11495,9 @@ export const I18N: Record<SupportedLocale, Record<string, string>> = {
 		'collection.issuer': 'Issuer',
 		'collection.value': 'Face value',
 		'collection.composition': 'Composition',
-	},
+	} },
 
-	tr: {
+	get tr() { return {
 		'header.listened': 'Dinlenen',
 		'header.page': 'Sayfa',
 		'header.pages': 'Sayfalar',
@@ -12125,9 +12127,9 @@ export const I18N: Record<SupportedLocale, Record<string, string>> = {
 		'collection.issuer': 'Issuer',
 		'collection.value': 'Face value',
 		'collection.composition': 'Composition',
-	},
+	} },
 
-	it: {
+	get it() { return {
 		'header.listened': 'Ascoltato',
 		'header.page': 'Pagina',
 		'header.pages': 'Pagine',
@@ -12757,9 +12759,9 @@ export const I18N: Record<SupportedLocale, Record<string, string>> = {
 		'collection.issuer': 'Issuer',
 		'collection.value': 'Face value',
 		'collection.composition': 'Composition',
-	},
+	} },
 
-	jv: {
+	get jv() { return {
 		'header.listened': 'Dirungokake',
 		'header.page': 'Kaca',
 		'header.pages': 'Kaca-kaca',
@@ -13389,9 +13391,9 @@ export const I18N: Record<SupportedLocale, Record<string, string>> = {
 		'collection.issuer': 'Issuer',
 		'collection.value': 'Face value',
 		'collection.composition': 'Composition',
-	},
+	} },
 
-	ur: {
+	get ur() { return {
 		'header.listened': 'سنا گیا',
 		'header.page': 'صفحہ',
 		'header.pages': 'صفحات',
@@ -14021,9 +14023,9 @@ export const I18N: Record<SupportedLocale, Record<string, string>> = {
 		'collection.issuer': 'Issuer',
 		'collection.value': 'Face value',
 		'collection.composition': 'Composition',
-	},
+	} },
 
-	pl: {
+	get pl() { return {
 		'header.listened': 'Wysłuchano',
 		'header.page': 'Strona',
 		'header.pages': 'Strony',
@@ -14653,9 +14655,9 @@ export const I18N: Record<SupportedLocale, Record<string, string>> = {
 		'collection.issuer': 'Issuer',
 		'collection.value': 'Face value',
 		'collection.composition': 'Composition',
-	},
+	} },
 
-	th: {
+	get th() { return {
 		'header.listened': 'ฟังแล้ว',
 		'header.page': 'หน้า',
 		'header.pages': 'หน้า',
@@ -15285,9 +15287,9 @@ export const I18N: Record<SupportedLocale, Record<string, string>> = {
 		'collection.issuer': 'ผู้ออก',
 		'collection.value': 'มูลค่าตามหน้าบัตร',
 		'collection.composition': 'องค์ประกอบ',
-	},
+	} },
 
-	az: {
+	get az() { return {
 		'header.listened': 'Dinlənilib',
 		'header.page': 'Səhifə',
 		'header.pages': 'Səhifələr',
@@ -15917,9 +15919,9 @@ export const I18N: Record<SupportedLocale, Record<string, string>> = {
 		'collection.issuer': 'Issuer',
 		'collection.value': 'Face value',
 		'collection.composition': 'Composition',
-	},
+	} },
 
-	fa: {
+	get fa() { return {
 		'header.listened': 'شنیده‌شده',
 		'header.page': 'صفحه',
 		'header.pages': 'صفحات',
@@ -16549,9 +16551,9 @@ export const I18N: Record<SupportedLocale, Record<string, string>> = {
 		'collection.issuer': 'Issuer',
 		'collection.value': 'Face value',
 		'collection.composition': 'Composition',
-	},
+	} },
 
-	ro: {
+	get ro() { return {
 		'header.listened': 'Ascultat',
 		'header.page': 'Pagină',
 		'header.pages': 'Pagini',
@@ -17181,9 +17183,9 @@ export const I18N: Record<SupportedLocale, Record<string, string>> = {
 		'collection.issuer': 'Issuer',
 		'collection.value': 'Face value',
 		'collection.composition': 'Composition',
-	},
+	} },
 
-	si: {
+	get si() { return {
 		'header.listened': 'සවන් දුන්නා',
 		'header.page': 'පිටුව',
 		'header.pages': 'පිටු',
@@ -17813,9 +17815,9 @@ export const I18N: Record<SupportedLocale, Record<string, string>> = {
 		'collection.issuer': 'නිකුත් කරන්නා',
 		'collection.value': 'මුහුණත වටිනාකම',
 		'collection.composition': 'සංයුතිය',
-	},
+	} },
 
-	be: {
+	get be() { return {
 		'header.listened': 'Праслухана',
 		'header.page': 'Старонка',
 		'header.pages': 'Старонкі',
@@ -18445,9 +18447,9 @@ export const I18N: Record<SupportedLocale, Record<string, string>> = {
 		'collection.issuer': 'Issuer',
 		'collection.value': 'Face value',
 		'collection.composition': 'Composition',
-	},
+	} },
 
-	kk: {
+	get kk() { return {
 		'header.listened': 'Тыңдады',
 		'header.page': 'Бет',
 		'header.pages': 'Беттер',
@@ -19077,9 +19079,9 @@ export const I18N: Record<SupportedLocale, Record<string, string>> = {
 		'collection.issuer': 'Issuer',
 		'collection.value': 'Face value',
 		'collection.composition': 'Composition',
-	},
+	} },
 
-	uz: {
+	get uz() { return {
 		'header.listened': 'Eshitilgan',
 		'header.page': 'Sahifa',
 		'header.pages': 'Sahifalar',
@@ -19709,8 +19711,8 @@ export const I18N: Record<SupportedLocale, Record<string, string>> = {
 		'collection.issuer': 'Issuer',
 		'collection.value': 'Face value',
 		'collection.composition': 'Composition',
-	},
-	af: {
+	} },
+	get af() { return {
 		'header.listened': 'Geluister',
 		'header.page': 'Bladsy',
 		'header.pages': 'Bladsye',
@@ -20339,8 +20341,8 @@ export const I18N: Record<SupportedLocale, Record<string, string>> = {
 		'collection.issuer': 'Issuer',
 		'collection.value': 'Face value',
 		'collection.composition': 'Composition',
-	},
-	am: {
+	} },
+	get am() { return {
 		'header.listened': 'ተደምጧል',
 		'header.page': 'ገጽ',
 		'header.pages': 'ገፆች',
@@ -20969,8 +20971,8 @@ export const I18N: Record<SupportedLocale, Record<string, string>> = {
 		'collection.issuer': 'አውጪ',
 		'collection.value': 'የተጻፈበት ዋጋ',
 		'collection.composition': 'የተሠራበት ቁስ',
-	},
-	bg: {
+	} },
+	get bg() { return {
 		'header.listened': 'Изслушано',
 		'header.page': 'Страница',
 		'header.pages': 'Страници',
@@ -21599,8 +21601,8 @@ export const I18N: Record<SupportedLocale, Record<string, string>> = {
 		'collection.issuer': 'Issuer',
 		'collection.value': 'Face value',
 		'collection.composition': 'Composition',
-	},
-	ca: {
+	} },
+	get ca() { return {
 		'header.listened': 'Escoltat',
 		'header.page': 'Pàgina',
 		'header.pages': 'Pàgines',
@@ -22229,8 +22231,8 @@ export const I18N: Record<SupportedLocale, Record<string, string>> = {
 		'collection.issuer': 'Issuer',
 		'collection.value': 'Face value',
 		'collection.composition': 'Composition',
-	},
-	da: {
+	} },
+	get da() { return {
 		'header.listened': 'Lyttet',
 		'header.page': 'Side',
 		'header.pages': 'Sider',
@@ -22859,8 +22861,8 @@ export const I18N: Record<SupportedLocale, Record<string, string>> = {
 		'collection.issuer': 'Issuer',
 		'collection.value': 'Face value',
 		'collection.composition': 'Composition',
-	},
-	dv: {
+	} },
+	get dv() { return {
 		'header.listened': 'އަޑުއެހިއެވެ',
 		'header.page': 'ޞަފްޙާ',
 		'header.pages': 'ޞަފްޙާތަކެވެ',
@@ -23489,8 +23491,8 @@ export const I18N: Record<SupportedLocale, Record<string, string>> = {
 		'collection.issuer': 'ނެރެދޭ ފަރާތް',
 		'collection.value': 'ޖަހާފައިވާ އަގު',
 		'collection.composition': 'ތަރުކީބު',
-	},
-	el: {
+	} },
+	get el() { return {
 		'header.listened': 'Ακούστηκε',
 		'header.page': 'Σελίδα',
 		'header.pages': 'Σελίδες',
@@ -24119,8 +24121,8 @@ export const I18N: Record<SupportedLocale, Record<string, string>> = {
 		'collection.issuer': 'Issuer',
 		'collection.value': 'Face value',
 		'collection.composition': 'Composition',
-	},
-	eo: {
+	} },
+	get eo() { return {
 		'header.listened': 'Aŭskultita',
 		'header.page': 'Paĝo',
 		'header.pages': 'Paĝoj',
@@ -24749,8 +24751,8 @@ export const I18N: Record<SupportedLocale, Record<string, string>> = {
 		'collection.issuer': 'Issuer',
 		'collection.value': 'Face value',
 		'collection.composition': 'Composition',
-	},
-	eu: {
+	} },
+	get eu() { return {
 		'header.listened': 'Entzunda',
 		'header.page': 'Orrialdea',
 		'header.pages': 'Orrialdeak',
@@ -25379,8 +25381,8 @@ export const I18N: Record<SupportedLocale, Record<string, string>> = {
 		'collection.issuer': 'Issuer',
 		'collection.value': 'Face value',
 		'collection.composition': 'Composition',
-	},
-	fi: {
+	} },
+	get fi() { return {
 		'header.listened': 'Kuunneltu',
 		'header.page': 'Sivu',
 		'header.pages': 'Sivut',
@@ -26009,8 +26011,8 @@ export const I18N: Record<SupportedLocale, Record<string, string>> = {
 		'collection.issuer': 'Issuer',
 		'collection.value': 'Face value',
 		'collection.composition': 'Composition',
-	},
-	ga: {
+	} },
+	get ga() { return {
 		'header.listened': 'Éiste',
 		'header.page': 'Leathanach',
 		'header.pages': 'Leathanaigh',
@@ -26639,8 +26641,8 @@ export const I18N: Record<SupportedLocale, Record<string, string>> = {
 		'collection.issuer': 'Issuer',
 		'collection.value': 'Face value',
 		'collection.composition': 'Composition',
-	},
-	gl: {
+	} },
+	get gl() { return {
 		'header.listened': 'Escoitado',
 		'header.page': 'Páxina',
 		'header.pages': 'Páxinas',
@@ -27269,8 +27271,8 @@ export const I18N: Record<SupportedLocale, Record<string, string>> = {
 		'collection.issuer': 'Issuer',
 		'collection.value': 'Face value',
 		'collection.composition': 'Composition',
-	},
-	hu: {
+	} },
+	get hu() { return {
 		'header.listened': 'Meghallgatva',
 		'header.page': 'Oldal',
 		'header.pages': 'Oldalak',
@@ -27899,8 +27901,8 @@ export const I18N: Record<SupportedLocale, Record<string, string>> = {
 		'collection.issuer': 'Issuer',
 		'collection.value': 'Face value',
 		'collection.composition': 'Composition',
-	},
-	id: {
+	} },
+	get id() { return {
 		'header.listened': 'Telah didengarkan',
 		'header.page': 'Halaman',
 		'header.pages': 'Halaman',
@@ -28529,8 +28531,8 @@ export const I18N: Record<SupportedLocale, Record<string, string>> = {
 		'collection.issuer': 'Issuer',
 		'collection.value': 'Face value',
 		'collection.composition': 'Composition',
-	},
-	ka: {
+	} },
+	get ka() { return {
 		'header.listened': 'მოსმენილი',
 		'header.page': 'გვერდი',
 		'header.pages': 'გვერდები',
@@ -29159,8 +29161,8 @@ export const I18N: Record<SupportedLocale, Record<string, string>> = {
 		'collection.issuer': 'Issuer',
 		'collection.value': 'Face value',
 		'collection.composition': 'Composition',
-	},
-	kh: {
+	} },
+	get kh() { return {
 		'header.listened': 'បានស្តាប់',
 		'header.page': 'ទំព័រ',
 		'header.pages': 'ទំព័រ',
@@ -29789,8 +29791,8 @@ export const I18N: Record<SupportedLocale, Record<string, string>> = {
 		'collection.issuer': 'ស្ថាប័នចេញផ្សាយ',
 		'collection.value': 'តម្លៃចារឹក',
 		'collection.composition': 'សមាសធាតុ',
-	},
-	kn: {
+	} },
+	get kn() { return {
 		'header.listened': 'ಕೇಳಿದೆ',
 		'header.page': 'ಪುಟ',
 		'header.pages': 'ಪುಟಗಳು',
@@ -30419,8 +30421,8 @@ export const I18N: Record<SupportedLocale, Record<string, string>> = {
 		'collection.issuer': 'ಜಾರಿ ಮಾಡಿದವರು',
 		'collection.value': 'ಮುದ್ರಿತ ಮೌಲ್ಯ',
 		'collection.composition': 'ರಚನೆ',
-	},
-	ky: {
+	} },
+	get ky() { return {
 		'header.listened': 'Угулган',
 		'header.page': 'Бет',
 		'header.pages': 'Беттер',
@@ -31049,8 +31051,8 @@ export const I18N: Record<SupportedLocale, Record<string, string>> = {
 		'collection.issuer': 'Issuer',
 		'collection.value': 'Face value',
 		'collection.composition': 'Composition',
-	},
-	la: {
+	} },
+	get la() { return {
 		'header.listened': 'Auditum',
 		'header.page': 'Pagina',
 		'header.pages': 'Paginae',
@@ -31679,8 +31681,8 @@ export const I18N: Record<SupportedLocale, Record<string, string>> = {
 		'collection.issuer': 'Issuer',
 		'collection.value': 'Face value',
 		'collection.composition': 'Composition',
-	},
-	lt: {
+	} },
+	get lt() { return {
 		'header.listened': 'Perklausyta',
 		'header.page': 'Puslapis',
 		'header.pages': 'Puslapiai',
@@ -32309,8 +32311,8 @@ export const I18N: Record<SupportedLocale, Record<string, string>> = {
 		'collection.issuer': 'Issuer',
 		'collection.value': 'Face value',
 		'collection.composition': 'Composition',
-	},
-	lv: {
+	} },
+	get lv() { return {
 		'header.listened': 'Noklausīts',
 		'header.page': 'Lapa',
 		'header.pages': 'Lapas',
@@ -32939,8 +32941,8 @@ export const I18N: Record<SupportedLocale, Record<string, string>> = {
 		'collection.issuer': 'Issuer',
 		'collection.value': 'Face value',
 		'collection.composition': 'Composition',
-	},
-	kab: {
+	} },
+	get kab() { return {
 		'header.listened': 'Yettwamesla',
 		'header.page': 'Asebter',
 		'header.pages': 'Isebtar',
@@ -33569,8 +33571,8 @@ export const I18N: Record<SupportedLocale, Record<string, string>> = {
 		'collection.issuer': 'Amsufeɣ',
 		'collection.value': 'Azal isemman',
 		'collection.composition': 'Asuddes',
-	},
-	ml: {
+	} },
+	get ml() { return {
 		'header.listened': 'കേട്ടത്',
 		'header.page': 'പേജ്',
 		'header.pages': 'പേജുകൾ',
@@ -34199,8 +34201,8 @@ export const I18N: Record<SupportedLocale, Record<string, string>> = {
 		'collection.issuer': 'Issuer',
 		'collection.value': 'Face value',
 		'collection.composition': 'Composition',
-	},
-	ms: {
+	} },
+	get ms() { return {
 		'header.listened': 'Didengar',
 		'header.page': 'Halaman',
 		'header.pages': 'Halaman',
@@ -34829,8 +34831,8 @@ export const I18N: Record<SupportedLocale, Record<string, string>> = {
 		'collection.issuer': 'Issuer',
 		'collection.value': 'Face value',
 		'collection.composition': 'Composition',
-	},
-	ne: {
+	} },
+	get ne() { return {
 		'header.listened': 'सुनिएको',
 		'header.page': 'पृष्ठ',
 		'header.pages': 'पृष्ठहरू',
@@ -35459,8 +35461,8 @@ export const I18N: Record<SupportedLocale, Record<string, string>> = {
 		'collection.issuer': 'Issuer',
 		'collection.value': 'Face value',
 		'collection.composition': 'Composition',
-	},
-	nn: {
+	} },
+	get nn() { return {
 		'header.listened': 'Hørt',
 		'header.page': 'Side',
 		'header.pages': 'Sider',
@@ -36089,8 +36091,8 @@ export const I18N: Record<SupportedLocale, Record<string, string>> = {
 		'collection.issuer': 'Issuer',
 		'collection.value': 'Face value',
 		'collection.composition': 'Composition',
-	},
-	no: {
+	} },
+	get no() { return {
 		'header.listened': 'Hørt',
 		'header.page': 'Side',
 		'header.pages': 'Sider',
@@ -36719,8 +36721,8 @@ export const I18N: Record<SupportedLocale, Record<string, string>> = {
 		'collection.issuer': 'Issuer',
 		'collection.value': 'Face value',
 		'collection.composition': 'Composition',
-	},
-	or: {
+	} },
+	get or() { return {
 		'header.listened': 'ଶୁଣିଲେ |',
 		'header.page': 'ପୃଷ୍ଠା',
 		'header.pages': 'ପୃଷ୍ଠାଗୁଡ଼ିକ |',
@@ -37349,8 +37351,8 @@ export const I18N: Record<SupportedLocale, Record<string, string>> = {
 		'collection.issuer': 'ଜାରିକାରୀ',
 		'collection.value': 'ଅଙ୍କିତ ମୂଲ୍ୟ',
 		'collection.composition': 'ଉପାଦାନ',
-	},
-	oc: {
+	} },
+	get oc() { return {
 		'header.listened': 'Listened',
 		'header.page': 'Page',
 		'header.pages': 'Pages',
@@ -37979,8 +37981,8 @@ export const I18N: Record<SupportedLocale, Record<string, string>> = {
 		'collection.issuer': 'Issuer',
 		'collection.value': 'Face value',
 		'collection.composition': 'Composition',
-	},
-	pt: {
+	} },
+	get pt() { return {
 		'header.listened': 'Ouvido',
 		'header.page': 'Página',
 		'header.pages': 'Páginas',
@@ -38609,8 +38611,8 @@ export const I18N: Record<SupportedLocale, Record<string, string>> = {
 		'collection.issuer': 'Issuer',
 		'collection.value': 'Face value',
 		'collection.composition': 'Composition',
-	},
-	sa: {
+	} },
+	get sa() { return {
 		'header.listened': 'श्रुतवान्',
 		'header.page': 'पृष्ठ',
 		'header.pages': 'पृष्ठहरू',
@@ -39239,8 +39241,8 @@ export const I18N: Record<SupportedLocale, Record<string, string>> = {
 		'collection.issuer': 'निर्गमकर्ता',
 		'collection.value': 'अङ्कितमूल्यम्',
 		'collection.composition': 'घटकद्रव्यम्',
-	},
-	sk: {
+	} },
+	get sk() { return {
 		'header.listened': 'Vypočuté',
 		'header.page': 'Stránka',
 		'header.pages': 'Stránky',
@@ -39869,8 +39871,8 @@ export const I18N: Record<SupportedLocale, Record<string, string>> = {
 		'collection.issuer': 'Issuer',
 		'collection.value': 'Face value',
 		'collection.composition': 'Composition',
-	},
-	sl: {
+	} },
+	get sl() { return {
 		'header.listened': 'Poslušano',
 		'header.page': 'Stran',
 		'header.pages': 'Strani',
@@ -40499,8 +40501,8 @@ export const I18N: Record<SupportedLocale, Record<string, string>> = {
 		'collection.issuer': 'Issuer',
 		'collection.value': 'Face value',
 		'collection.composition': 'Composition',
-	},
-	sq: {
+	} },
+	get sq() { return {
 		'header.listened': 'Dëgjuar',
 		'header.page': 'Faqe',
 		'header.pages': 'Faqe',
@@ -41129,8 +41131,8 @@ export const I18N: Record<SupportedLocale, Record<string, string>> = {
 		'collection.issuer': 'Issuer',
 		'collection.value': 'Face value',
 		'collection.composition': 'Composition',
-	},
-	sr: {
+	} },
+	get sr() { return {
 		'header.listened': 'Listened',
 		'header.page': 'Page',
 		'header.pages': 'Pages',
@@ -41759,8 +41761,8 @@ export const I18N: Record<SupportedLocale, Record<string, string>> = {
 		'collection.issuer': 'Issuer',
 		'collection.value': 'Face value',
 		'collection.composition': 'Composition',
-	},
-	sv: {
+	} },
+	get sv() { return {
 		'header.listened': 'Lyssnade',
 		'header.page': 'Sida',
 		'header.pages': 'Sidor',
@@ -42389,8 +42391,8 @@ export const I18N: Record<SupportedLocale, Record<string, string>> = {
 		'collection.issuer': 'Issuer',
 		'collection.value': 'Face value',
 		'collection.composition': 'Composition',
-	},
-	sw: {
+	} },
+	get sw() { return {
 		'header.listened': 'Imesikilizwa',
 		'header.page': 'Ukurasa',
 		'header.pages': 'Kurasa',
@@ -43019,8 +43021,8 @@ export const I18N: Record<SupportedLocale, Record<string, string>> = {
 		'collection.issuer': 'Issuer',
 		'collection.value': 'Face value',
 		'collection.composition': 'Composition',
-	},
-	ta: {
+	} },
+	get ta() { return {
 		'header.listened': 'கேட்டது',
 		'header.page': 'பக்கம்',
 		'header.pages': 'பக்கங்கள்',
@@ -43649,8 +43651,8 @@ export const I18N: Record<SupportedLocale, Record<string, string>> = {
 		'collection.issuer': 'Issuer',
 		'collection.value': 'Face value',
 		'collection.composition': 'Composition',
-	},
-	te: {
+	} },
+	get te() { return {
 		'header.listened': 'విన్నది',
 		'header.page': 'పేజీ',
 		'header.pages': 'పేజీలు',
@@ -44279,8 +44281,8 @@ export const I18N: Record<SupportedLocale, Record<string, string>> = {
 		'collection.issuer': 'Issuer',
 		'collection.value': 'Face value',
 		'collection.composition': 'Composition',
-	},
-	tt: {
+	} },
+	get tt() { return {
 		'header.listened': 'Тыңланган',
 		'header.page': 'Бите',
 		'header.pages': 'Биттәр',
@@ -44909,8 +44911,8 @@ export const I18N: Record<SupportedLocale, Record<string, string>> = {
 		'collection.issuer': 'Issuer',
 		'collection.value': 'Face value',
 		'collection.composition': 'Composition',
-	},
-	'zh-TW': {
+	} },
+	get 'zh-TW'() { return {
 		'header.listened': '已收聽',
 		'header.page': '頁',
 		'header.pages': '頁數',
@@ -45539,8 +45541,8 @@ export const I18N: Record<SupportedLocale, Record<string, string>> = {
 		'collection.issuer': 'Issuer',
 		'collection.value': 'Face value',
 		'collection.composition': 'Composition',
-	},
-	'pt-BR': {
+	} },
+	get 'pt-BR'() { return {
 		'header.listened': 'Ouvido',
 		'header.page': 'Página',
 		'header.pages': 'Páginas',
@@ -46169,8 +46171,75 @@ export const I18N: Record<SupportedLocale, Record<string, string>> = {
 		'collection.issuer': 'Issuer',
 		'collection.value': 'Face value',
 		'collection.composition': 'Composition',
-	},
+	} },
 }
+
+// The description callout's title in every language, so finding one does not build every language.
+export const DESCRIPTION_TITLES: string[] = [
+	'Description',
+	'Описание',
+	'Beschreibung',
+	'Descripción',
+	'简介',
+	'الوصف',
+	'תיאור',
+	'Опис',
+	'説明',
+	'Paglalarawan',
+	'설명',
+	'Beschrijving',
+	'Popis',
+	'Opis',
+	'विवरण',
+	'বর্ণনা',
+	'Mô tả',
+	'Açıklama',
+	'Descrizione',
+	'Katrangan',
+	'تفصیل',
+	'คำอธิบาย',
+	'Təsvir',
+	'توضیح',
+	'Descriere',
+	'විස්තරය',
+	'Апісанне',
+	'Сипаттама',
+	'Tavsif',
+	'Beskrywing',
+	'መግለጫ',
+	'Descripció',
+	'Beskrivelse',
+	'ތަފާސްލައި',
+	'Περιγραφή',
+	'Priskribo',
+	'Deskribapena',
+	'Kuvaus',
+	'Cur síos',
+	'Descrición',
+	'Leírás',
+	'Deskripsi',
+	'აღწერა',
+	'ការពិពណ៌នា',
+	'ವಿವರಣೆ',
+	'Сүрөттөмө',
+	'Descriptio',
+	'Aprašas',
+	'Apraksts',
+	'Amıwl',
+	'വിവരണം',
+	'Penerangan',
+	'Skildring',
+	'ବିବରଣୀ',
+	'Descrição',
+	'विवरणम्',
+	'Përshkrimi',
+	'Beskrivning',
+	'Maelezo',
+	'விளக்கம்',
+	'వివరణ',
+	'Аңлатма',
+	'簡介',
+]
 
 // The settings that hold an API key, a client id or a secret.
 export type ApiKeyName = 'omdbApiKey' | 'tmdbApiKey' | 'googleBooksApiKey' | 'rawgApiKey' | 'twitchClientId' | 'twitchClientSecret' | 'comicVineApiKey' | 'etherscanApiKey' | 'openseaApiKey' | 'numistaApiKey'
@@ -46353,6 +46422,8 @@ export interface ILibrarySettings {
 	statsCollapsed: boolean
 	stats: IStatsSettings
 	enrichMarks: Record<string, string>
+	// the revision whose walk reached every note: those with nothing to look up carry no mark
+	enrichSwept: string
 	// a hash of each description the plugin wrote, by Source ID: one edited since is left alone
 	aboutMarks: Record<string, string>
 	// Obsidian's language when marks did not yet carry one (`hash|lang`)
@@ -46461,6 +46532,7 @@ export const DEFAULT_SETTINGS: ILibrarySettings = {
 		]
 	},
 	enrichMarks: {},
+	enrichSwept: '',
 	aboutMarks: {},
 	aboutLang: ''
 }

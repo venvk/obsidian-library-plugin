@@ -1,6 +1,6 @@
 import { requestUrl } from 'obsidian'
 import { VIDEO_CATEGORY } from './categories'
-import { I18N } from './constants'
+import { DESCRIPTION_TITLES } from './constants'
 import { tr } from './i18n'
 import { readPage } from './watchSites'
 
@@ -345,7 +345,7 @@ function isDescriptionHead(line: string, titles: Set<string>): boolean {
 }
 
 function descriptionTitles(): Set<string> {
-	return new Set(Object.values(I18N).map(block => block['header.description']).filter((title): title is string => !!title))
+	return new Set(DESCRIPTION_TITLES)
 }
 
 // true for the title of a description callout, in any language

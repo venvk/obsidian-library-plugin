@@ -16,9 +16,15 @@ function localeOf(language: string): SupportedLocale {
 	return resolved[language] = (match ? localeMap[match] : undefined) ?? 'en'
 }
 
+const blocks: Partial<Record<SupportedLocale, Record<string, string>>> = {}
+
+export function localeBlock(code: SupportedLocale): Record<string, string> {
+	return blocks[code] ?? (blocks[code] = I18N[code])
+}
+
 export function tr(key: string, vars?: Record<string, string | number>): string {
 	const locale = localeOf(getLanguage().toLowerCase())
-	const template: string = I18N[locale]?.[key] ?? I18N.en[key] ?? key
+	const template: string = localeBlock(locale)[key] ?? localeBlock('en')[key] ?? key
 	if (!vars) return template
 	return template.replace(/\{(\w+)\}/g, (_, name: string) =>
 		vars[name] !== undefined ? String(vars[name]) : ''

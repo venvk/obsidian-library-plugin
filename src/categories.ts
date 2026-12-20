@@ -1,5 +1,5 @@
-import { I18N, type ICategory, type ILibrarySettings, type IStatsTop } from './constants'
-import { tr } from './i18n'
+import { type ICategory, type ILibrarySettings, type IStatsTop } from './constants'
+import { localeBlock, tr } from './i18n'
 import type { ContentType } from './providers/types'
 
 export const TYPE_DEFAULTS: Record<string, string> = {
@@ -124,7 +124,7 @@ export function newCategory(contentType: ContentType, settings: ILibrarySettings
 		name,
 		typeValue,
 		contentType,
-		folder: joinFolder(settings.libraryFolder, I18N.en[`settings.default.${contentType}`] ?? base),
+		folder: joinFolder(settings.libraryFolder, localeBlock('en')[`settings.default.${contentType}`] ?? base),
 	}
 }
 
