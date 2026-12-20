@@ -332,9 +332,15 @@ export async function youtubeAct(videoId: string, action: YoutubeAction): Promis
 	return await readPage(pageUrl({ id: videoId, action }), code, 60000, HISTORY_READY) === 'ok'
 }
 
+// A source's text is anyone's: a code fence or inline code in it could run as a Dataview query, an embed could
+// load a picture or a note, "<%" could run in Templater. Escaped, they read the same and do nothing.
+function inert(text: string): string {
+	return text.replace(/`/g, '\\`').replace(/~(?=~~)/g, '\\~').replace(/\[(?=\[)/g, '\\[').replace(/!\[/g, '!\\[').replace(/<%/g, '<\\%')
+}
+
 // The description as a callout in the note's body, folded, every line quoted.
 export function descriptionCallout(description: string, title = tr('header.description')): string {
-	const lines = description.replace(/\r/g, '').trim().split('\n').map(line => `> ${line}`.replace(/\s+$/, ''))
+	const lines = inert(description.replace(/\r/g, '').trim()).split('\n').map(line => `> ${line}`.replace(/\s+$/, ''))
 	return [`> [!quote]- ${title}`, ...lines].join('\n')
 }
 
@@ -367,7 +373,8 @@ export function descriptionOf(text: string): string {
 	if (at < 0) return ''
 	const body: string[] = []
 	for (let i = at + 1; i < lines.length && (lines[i] ?? '').startsWith('>'); i++) body.push((lines[i] ?? '').replace(/^> ?/, ''))
-	return body.join('\n').trim()
+	// as it was before inert(), so an untouched one is still recognised
+	return body.join('\n').trim().replace(/\\([`~[%])/g, '$1')
 }
 
 // The note's text with the description callout in place of any it had: one written under
