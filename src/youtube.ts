@@ -334,9 +334,9 @@ export async function youtubeAct(videoId: string, action: YoutubeAction): Promis
 
 // A source's text is anyone's: code in it could run as a Dataview query, an embed or an HTML tag could load a
 // picture, "<%" could run in Templater. Escaped, it reads the same and does nothing. Backslashes go in the same
-// pass, else one already there would undo the escape after it.
+// pass, else one already there would undo the escape after it. Indents go too: four spaces make code as well.
 function inert(text: string): string {
-	return text.replace(/<%|[\\`[<]|~(?=~)/g, found => found === '<%' ? '\\<\\%' : `\\${found}`)
+	return text.replace(/[ \t]+/g, ' ').replace(/^ /gm, '').replace(/<%|[\\`[<]|~(?=~)/g, found => found === '<%' ? '\\<\\%' : `\\${found}`)
 }
 
 // The description as a callout in the note's body, folded, every line quoted.
