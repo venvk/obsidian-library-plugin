@@ -12,6 +12,7 @@ The [README](https://github.com/venvk/obsidian-library-plugin#readme) is the sho
   - [[YouTube]]: watch history, time spent, likes, and subscriptions.
   - [[Trakt]]: watch history, ratings, and watchlist, both ways.
   - [[Game libraries|Game-libraries]]: PlayStation, Steam, Nintendo Switch, Epic Games, and EA App, with playtime, trophies, and achievements.
+- [[Certificates]]: badges and certificates from a link or a connector.
 - [[NFT]]: what your wallets hold, on 33 networks, with no key.
 
 ### Use
@@ -24,6 +25,7 @@ The [README](https://github.com/venvk/obsidian-library-plugin#readme) is the sho
 ### Reference
 
 - [[Note properties|Frontmatter-reference]]: every property Library reads and writes, and what a refresh changes.
+- [[Network and privacy|Network-and-privacy]]: when Library goes online, every host, and what is sent.
 - [[FAQ]]: search, missing cards, duplicates, covers, sign-ins, and privacy.
 
 Every command is in the command palette: open it and type Library.

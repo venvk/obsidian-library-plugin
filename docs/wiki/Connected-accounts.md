@@ -15,6 +15,7 @@ Connect an account in Settings > Library > Connectors. Your list arrives as note
 | Epic Games | Your library and store links | Nothing | [[Game libraries|Game-libraries]] |
 | EA App | Games you own, playtime from local sessions | Nothing | [[Game libraries|Game-libraries]] |
 | BoardGameGeek | Your collection: owned, rated, wished-for and played games, with your score and number of plays | Nothing | [[Frontmatter reference|Frontmatter-reference]] |
+| Claude Academy, Google for Education | Your badges and certificates | Nothing | [[Certificates]] |
 
 No account needs a key or a developer app of your own.
 
@@ -29,7 +30,8 @@ Press Connect next to the service. On desktop, a sign-in window opens inside Obs
 
 ## When it syncs
 
-- Imports run on desktop once a day per service: Library checks a minute after Obsidian starts and then every hour. They also run right after you connect.
+- Imports run on desktop once a day per service, while a Library tab is open: Library checks when you open the tab and then every hour. With no Library tab open, nothing is imported. They also run right after you connect.
+- Connect a second account of the same service with the add-account button next to it. Lists and scores come in from every account; changes from your notes go back to the first one.
 - Run one now with the command palette: `Import from AniList`, `Import from MyAnimeList`, `Import from Kitsu`, `Import from Trakt`, `Import Steam library`, `Import PlayStation games and trophies`, `Import Nintendo games`, `Import Epic Games library`, or `Import EA App library`. IMDb, Netflix, and YouTube have no command; they import when you connect, once a day, and when you press Update at the top of the Library tab.
 - MyAnimeList, Kitsu, IMDb, Netflix, and Trakt get your changes a moment after you edit a note. IMDb and Netflix only on desktop. AniList gets them when you run `Push current note to AniList`.
 - One import runs at a time, so two services never make the same note twice. Pressing Update while one runs says so. YouTube's older history comes in apart from the imports, so it never holds them up. A title on several services ends up in one note.

@@ -1,6 +1,6 @@
 import { requestUrl } from 'obsidian'
 import { VIDEO_CATEGORY } from './categories'
-import { I18N } from './constants'
+import { DESCRIPTION_TITLES } from './constants'
 import { tr } from './i18n'
 import { readPage } from './watchSites'
 
@@ -332,9 +332,16 @@ export async function youtubeAct(videoId: string, action: YoutubeAction): Promis
 	return await readPage(pageUrl({ id: videoId, action }), code, 60000, HISTORY_READY) === 'ok'
 }
 
+// A source's text is anyone's: code in it could run as a Dataview query, an embed or an HTML tag could load a
+// picture, "<%" could run in Templater. Escaped, it reads the same and does nothing. Backslashes go in the same
+// pass, else one already there would undo the escape after it. Indents go too: four spaces make code as well.
+function inert(text: string): string {
+	return text.replace(/[ \t]+/g, ' ').replace(/^ /gm, '').replace(/<%|[\\`[<]|~(?=~)/g, found => found === '<%' ? '\\<\\%' : `\\${found}`)
+}
+
 // The description as a callout in the note's body, folded, every line quoted.
 export function descriptionCallout(description: string, title = tr('header.description')): string {
-	const lines = description.replace(/\r/g, '').trim().split('\n').map(line => `> ${line}`.replace(/\s+$/, ''))
+	const lines = inert(description.replace(/\r/g, '').trim()).split('\n').map(line => `> ${line}`.replace(/\s+$/, ''))
 	return [`> [!quote]- ${title}`, ...lines].join('\n')
 }
 
@@ -345,7 +352,7 @@ function isDescriptionHead(line: string, titles: Set<string>): boolean {
 }
 
 function descriptionTitles(): Set<string> {
-	return new Set(Object.values(I18N).map(block => block['header.description']).filter((title): title is string => !!title))
+	return new Set(DESCRIPTION_TITLES)
 }
 
 // true for the title of a description callout, in any language
@@ -367,7 +374,8 @@ export function descriptionOf(text: string): string {
 	if (at < 0) return ''
 	const body: string[] = []
 	for (let i = at + 1; i < lines.length && (lines[i] ?? '').startsWith('>'); i++) body.push((lines[i] ?? '').replace(/^> ?/, ''))
-	return body.join('\n').trim()
+	// as it was before inert(), so an untouched one is still recognised
+	return body.join('\n').trim().replace(/\\([\\`[<~%])/g, '$1')
 }
 
 // The note's text with the description callout in place of any it had: one written under

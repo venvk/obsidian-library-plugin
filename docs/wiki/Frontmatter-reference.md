@@ -110,6 +110,7 @@ Renaming or removing one of these breaks refresh, statistics, or sync for that n
 | `Gallery` | Still images or screenshots | movies, series, anime, games |
 | `Publisher` | Up to three publishers | board games |
 | `Players`, `Play Time`, `Min Age` | Player count and play time in minutes, as `2–5` and `30–45`; the youngest age | board games |
+| `Rating Bangumi` | Bangumi score | anime, manga, games added from Bangumi |
 | `Rating BGG`, `Weight` | BoardGameGeek rating; complexity from 1 to 5 | board games |
 
 Settings > Library > General > Skip properties keeps any of these out of notes; see [[Templates and skipped properties|Templates-and-skipped-properties]].
@@ -171,9 +172,9 @@ These can't be skipped. See [[Connected accounts|Connected-accounts]] for what e
 | --- | --- | --- |
 | Movies, series | `omdb` | The IMDb id, such as `tt4574334` |
 | Books | `books` | An Open Library work, such as `/works/OL45883W`, or a Google Books volume id |
-| Games | `games` | `steam:` and the Steam app id, a Wikidata item such as `Q20060917`, a RAWG id, `psn:` and the PlayStation id, `nintendo:` and the Nintendo id, `epic:` and the Epic item id, or `ea:` and the EA offer id |
-| Comics | `comics` | A Wikidata item, `manga:` and an AniList id, or a Comic Vine id |
-| Anime | `anilist` | The AniList id, or `mal:` and the MyAnimeList id |
+| Games | `games` | `steam:` and the Steam app id, a Wikidata item such as `Q20060917`, a RAWG id, `psn:` and the PlayStation id, `nintendo:` and the Nintendo id, `epic:` and the Epic item id, `ea:` and the EA offer id, or `bgm:` and the Bangumi id |
+| Comics | `comics` | A Wikidata item, `manga:` and an AniList id, `bgm:` and a Bangumi id, or a Comic Vine id |
+| Anime | `anilist` | The AniList id, `mal:` and the MyAnimeList id, or `bgm:` and the Bangumi id |
 | Music | `deezer` | The Deezer album id |
 | Video | `youtube` | The YouTube video id, such as `dQw4w9WgXcQ` |
 

@@ -32,6 +32,7 @@ import { BGG_PREFIX, BoardGameProvider } from './providers/boardgames'
 import { COLLECTIBLE_SOURCE, CollectibleProvider, setCards, type SetCard } from './providers/collectibles'
 import { CERTIFICATE_SOURCE, CertificateProvider, drawnCertificate } from './providers/certificates'
 import { MissingModal } from './ui/missingModal'
+import { BangumiProvider } from './providers/bangumi'
 import { AnimeProvider } from './providers/anime'
 import { MalProvider } from './providers/mal'
 import { KitsuProvider } from './providers/kitsu'
@@ -163,7 +164,7 @@ const NFT_DATA_VERSION = 1
 // a collectible's condition, stored in English, shown translated
 const CONDITIONS = ['mint', 'nearMint', 'excellent', 'good', 'played', 'poor']
 
-const SOURCE_SCORES = ['Rating IMDB', 'Rating RT', 'Rating MC', 'Rating RAWG', 'Rating AniList', 'Rating MAL', 'Rating BGG']
+const SOURCE_SCORES = ['Rating IMDB', 'Rating RT', 'Rating MC', 'Rating RAWG', 'Rating AniList', 'Rating MAL', 'Rating BGG', 'Rating Bangumi']
 
 // a category, or a medium whose category is created with its first note
 type Target = ICategory | ContentType
@@ -231,6 +232,12 @@ interface FolderMove {
 	to: string
 }
 const ENRICH_STEP_DELAY = 700
+// What the walk over existing notes was last needed for: the version that began to read something new from the
+// sources. Raised only with such a change, or every release would look up every title again.
+const ENRICH_REVISION = '2.7.8'
+// the Library tab draws before the background work starts
+const BACKGROUND_DELAY = 3000
+const WATCH_SITES: WatchSite[] = ['imdb', 'netflix', 'youtube', 'claudeacademy', 'googleedu', 'bgg']
 // the widest a note header grows, in px
 const HEADER_MAX_WIDTH = 1500
 
@@ -407,20 +414,23 @@ export default class LibraryPlugin extends Plugin {
 			openLibrary
 		))
 		const trailers = new GameTrailerFinder(() => ({ id: this.apiKey('twitchClientId'), secret: this.apiKey('twitchClientSecret') }))
+		const bangumi = new BangumiProvider(() => this.settings)
 		this.registry.register(new GameAggregatorProvider(
 			new RawgProvider(() => this.apiKey('rawgApiKey'), trailers),
 			new SteamProvider(trailers),
-			new WikidataGameProvider()
+			new WikidataGameProvider(),
+			bangumi
 		))
 		this.registry.register(new DeezerProvider())
 		this.registry.register(new BoardGameProvider())
 		this.registry.register(new CollectibleProvider(() => this.apiKey('numistaApiKey')))
 		this.registry.register(new CertificateProvider())
-		this.registry.register(new AnimeAggregatorProvider(new AnimeProvider(() => this.settings), new MalProvider(() => MAL_CLIENT_ID, () => this.settings), new KitsuProvider(() => this.settings)))
+		this.registry.register(new AnimeAggregatorProvider(new AnimeProvider(() => this.settings), new MalProvider(() => MAL_CLIENT_ID, () => this.settings), new KitsuProvider(() => this.settings), bangumi))
 		this.registry.register(new ComicsAggregatorProvider(
 			new ComicsProvider(() => this.apiKey('comicVineApiKey')),
 			new WikidataComicProvider(),
-			new MangaProvider(() => this.settings)
+			new MangaProvider(() => this.settings),
+			bangumi
 		))
 		this.settingTab = new LibrarySettingTab(this.app, this)
 		this.addSettingTab(this.settingTab)
@@ -468,9 +478,6 @@ export default class LibraryPlugin extends Plugin {
 				this.trackNft(file)
 				this.trackGame(file)
 			}
-			// only where NFTs are read: nothing to tidy without wallets, and a phone leaves the notes to the desktop
-			if (Platform.isDesktopApp && walletPairs(this.settings.nftWallets).length > 0) this.registerInterval(window.setTimeout(() => void this.consolidateNftNotes(false), 45000))
-			this.registerInterval(window.setTimeout(() => void this.fillAudiobookTimes(), 20000))
 			// a token note you delete marks its token as spam for later imports; the import's own trashing does not count
 			this.registerEvent(this.app.vault.on('delete', (file) => {
 				const game = this.gamePaths.get(file.path)
@@ -543,25 +550,7 @@ export default class LibraryPlugin extends Plugin {
 			)
 			this.registerEvent(this.app.metadataCache.on('deleted', (file, prev) => this.noteDeleted(file, prev)))
 			this.refreshBanner()
-			this.scheduleEnrich(ENRICH_START_DELAY)
-			// MAL then AniList: two imports at once could create the same note twice
-			this.registerInterval(window.setTimeout(() => this.syncTick(), 60000))
-			this.registerInterval(window.setInterval(() => this.syncTick(), 3600000))
-			// PSN, Steam, Nintendo in turn: each finds the notes the others wrote
-			this.registerInterval(window.setTimeout(() => this.gameSyncTick(), 60000))
-			this.registerInterval(window.setTimeout(() => this.watchSyncTick(), 60000))
-			this.registerInterval(window.setInterval(() => this.watchSyncTick(), 3600000))
-			this.registerInterval(window.setTimeout(() => void this.airingIfDue(), 30000))
 			this.seedComplete()
-			this.registerInterval(window.setTimeout(() => this.coverSweep(), 20000))
-			// notes not yet on Trakt, e.g. a pass cut short by a restart
-			this.registerInterval(window.setTimeout(() => void this.traktBackfill(), 90000))
-			this.registerInterval(window.setInterval(() => void this.airingIfDue(), 3600000))
-			this.registerInterval(window.setInterval(() => this.gameSyncTick(), 3600000))
-			// a first run, or a version that reads more than the notes hold: no waiting for the daily import
-			if (walletPairs(this.settings.nftWallets).length > 0 && (this.settings.nftLastImport === 0 || this.settings.nftDataVersion !== NFT_DATA_VERSION)) {
-				this.scheduleLazyNftImport(15000)
-			}
 		})
 		this.keySignatures = this.apiKeySignatures()
 
@@ -797,7 +786,8 @@ export default class LibraryPlugin extends Plugin {
 		this.imdbPushTimers.clear()
 		this.kitsuPushTimers.clear()
 		this.refreshCooldowns.clear()
-		if (this.enrichTimer) window.clearTimeout(this.enrichTimer)
+		this.openLibraries.clear()
+		this.stopBackground()
 		if (this.enrichSleepTimer) window.clearTimeout(this.enrichSleepTimer)
 		for (const [id, wake] of this.pauses) {
 			window.clearTimeout(id)
@@ -872,7 +862,93 @@ export default class LibraryPlugin extends Plugin {
 
 	refreshViews(): void {
 		for (const leaf of this.app.workspace.getLeavesOfType(LIBRARY_VIEW_TYPE)) {
-			if (leaf.view instanceof LibraryView) leaf.view.render()
+			if (leaf.view instanceof LibraryView) leaf.view.refresh()
+		}
+	}
+
+	private openLibraries = new Set<LibraryView>()
+	private backgroundTimers: number[] = []
+	private backgroundRunning = false
+	private backgroundAgain = false
+	// the jobs one session needs once: done, they wait for the next launch
+	private sessionDone = new Set<string>()
+
+	// Everything the plugin does on its own (imports, metadata, air dates, covers, titles) waits for a Library tab and
+	// stops when the last one closes: a vault that only keeps the plugin installed pays nothing for it.
+	private get awake(): boolean {
+		return this.openLibraries.size > 0 && !this.unloaded
+	}
+
+	libraryOpened(view: LibraryView): void {
+		const first = !this.awake
+		this.openLibraries.add(view)
+		if (!first) return
+		// the tab draws first
+		this.backgroundTimers.push(window.setTimeout(() => void this.backgroundRun(), BACKGROUND_DELAY))
+		this.backgroundTimers.push(window.setInterval(() => void this.backgroundRun(), 3600000))
+	}
+
+	libraryClosed(view: LibraryView): void {
+		this.openLibraries.delete(view)
+		if (this.awake) return
+		this.stopBackground()
+	}
+
+	private stopBackground(): void {
+		for (const timer of this.backgroundTimers) window.clearTimeout(timer)
+		this.backgroundTimers = []
+		if (this.enrichTimer) window.clearTimeout(this.enrichTimer)
+		this.enrichTimer = null
+		this.titleQueue.clear()
+		this.coverQueue.clear()
+	}
+
+	// One job after another, so nothing piles up. An import under way when the tab closes is finished; the next waits.
+	private async backgroundRun(): Promise<void> {
+		if (this.backgroundRunning) {
+			this.backgroundAgain = true
+			return
+		}
+		this.backgroundRunning = true
+		this.backgroundAgain = false
+		const once = (name: string, job: () => Promise<unknown>) => async (): Promise<void> => {
+			if (this.sessionDone.has(name)) return
+			await job()
+			if (this.awake) this.sessionDone.add(name)
+		}
+		const nft = Platform.isDesktopApp && walletPairs(this.settings.nftWallets).length > 0
+		const jobs: (() => Promise<unknown>)[] = [
+			() => this.airingIfDue(),
+			// MAL, AniList, Kitsu, then the game stores: each finds the notes the others wrote
+			() => this.malSyncIfDue(), () => this.anilistSyncIfDue(), () => this.kitsuSyncIfDue(),
+			() => this.psnSyncIfDue(), () => this.steamSyncIfDue(), () => this.nintendoSyncIfDue(), () => this.epicSyncIfDue(), () => this.eaSyncIfDue(),
+			...WATCH_SITES.map(site => () => this.watchSyncIfDue(site)),
+			() => this.traktSyncIfDue(),
+			// a first run, or a version that reads more than the notes hold, does not wait for the daily import
+			() => nft && (this.settings.nftLastImport === 0 || this.settings.nftDataVersion !== NFT_DATA_VERSION) ? this.nftImport(this.settings.nftLastImport === 0) : this.nftSyncIfDue(),
+			once('nft', () => nft ? this.consolidateNftNotes(false) : Promise.resolve()),
+			once('covers', () => { this.coverSweep(); return Promise.resolve() }),
+			() => this.fillAudiobookTimes(),
+			once('trakt', () => this.traktBackfill()),
+			() => this.enrichPass(false),
+		]
+		try {
+			for (const job of jobs) {
+				if (!this.awake) return
+				// a failed job must not cancel the next one
+				try {
+					await job()
+				} catch (e) {
+					console.error('Library: background job error', e)
+				}
+			}
+		} finally {
+			this.backgroundRunning = false
+			// closed and opened again meanwhile: that opening's run found this one busy
+			if (this.awake && this.backgroundAgain) {
+				this.backgroundAgain = false
+				void this.backgroundRun()
+			}
 		}
 	}
 
@@ -1563,7 +1639,7 @@ export default class LibraryPlugin extends Plugin {
 			await this.syncLinkFields(file, fm)
 			this.queueCover(file)
 			// however the note became an audiobook, by the button or by hand in its properties
-			if (this.wantsListeningTime(fm) && !this.audiobookAsked.has(file.path)) void this.fillAudiobookTimes()
+			if (this.awake && this.wantsListeningTime(fm) && !this.audiobookAsked.has(file.path)) void this.fillAudiobookTimes()
 		} catch (e) {
 			console.error('Library: note sync error', file.path, e)
 		}
@@ -3056,14 +3132,14 @@ export default class LibraryPlugin extends Plugin {
 			do {
 				this.audiobookAgain = false
 				for (const file of this.app.vault.getMarkdownFiles()) {
-					if (this.unloaded) return
+					if (!this.awake) return
 					const fm = this.app.metadataCache.getFileCache(file)?.frontmatter
 					if (!fm || isTemplateFile(file.path) || !this.wantsListeningTime(fm) || this.audiobookAsked.has(file.path)) continue
 					this.audiobookAsked.add(file.path)
 					await this.fillAudiobookTime(file, fm)
 					await this.pause(500)
 				}
-			} while (this.audiobookAgain && !this.unloaded)
+			} while (this.audiobookAgain && this.awake)
 		} finally {
 			this.audiobookFilling = false
 		}
@@ -4248,7 +4324,7 @@ export default class LibraryPlugin extends Plugin {
 	// Older notes reach Trakt one at a time in the background.
 	private async traktBackfill(): Promise<void> {
 		for (const file of this.app.vault.getMarkdownFiles()) {
-			if (this.unloaded || !this.settings.traktTokens) return
+			if (!this.awake || !this.settings.traktTokens) return
 			const fm = this.app.metadataCache.getFileCache(file)?.frontmatter
 			const id = fm && !isTemplateFile(file.path) ? this.imdbIdOf(fm) : null
 			if (!id || this.settings.traktEcho[id]) continue
@@ -4430,10 +4506,6 @@ export default class LibraryPlugin extends Plugin {
 		const state = this.settings.watchSites[site]
 		if (!Platform.isDesktopApp || !state.connected || Date.now() - state.lastImport < 24 * 3600000) return
 		await this.watchImport(site, false)
-	}
-
-	private watchSyncTick(): void {
-		void this.watchSyncIfDue('imdb').then(() => this.watchSyncIfDue('netflix')).then(() => this.watchSyncIfDue('youtube')).then(() => this.watchSyncIfDue('claudeacademy')).then(() => this.watchSyncIfDue('googleedu')).then(() => this.watchSyncIfDue('bgg')).then(() => this.nftSyncIfDue()).then(() => this.traktSyncIfDue()).catch((e: unknown) => console.error('Library: watch sync error', e))
 	}
 
 	// Nintendo: consent first: a third-party signing service carries the requests
@@ -5065,21 +5137,6 @@ export default class LibraryPlugin extends Plugin {
 		if (!Platform.isDesktopApp || !this.settings.kitsuTokens || this.kitsuImporting || this.malImporting || this.anilistImporting) return Promise.resolve()
 		if (Date.now() - this.settings.kitsuLastImport < 24 * 3600000) return Promise.resolve()
 		return this.kitsuImport(false)
-	}
-
-	// MAL first, AniList after, Kitsu last: interleaved runs could create the same note twice
-	private syncTick(): void {
-		void this.malSyncIfDue().then(() => this.anilistSyncIfDue()).then(() => this.kitsuSyncIfDue())
-	}
-
-	private gameSyncTick(): void {
-		// a failed import must not cancel the next one
-		const run = (sync: () => Promise<void>) => (): Promise<void> => sync().catch((e: unknown) => console.error('Library: game sync error', e))
-		void run(() => this.psnSyncIfDue())()
-			.then(run(() => this.steamSyncIfDue()))
-			.then(run(() => this.nintendoSyncIfDue()))
-			.then(run(() => this.epicSyncIfDue()))
-			.then(run(() => this.eaSyncIfDue()))
 	}
 
 	async psnToken(): Promise<string | null> {
@@ -6077,7 +6134,8 @@ export default class LibraryPlugin extends Plugin {
 
 	// new metadata reaches existing notes only by re-fetching: one walk per plugin version, one note at a time
 	private scheduleEnrich(delay: number): void {
-		if (this.unloaded) return
+		// with no Library tab the next opening walks anyway
+		if (!this.awake) return
 		// a running walk finishes, then starts over: a key entered mid-walk reaches passed notes
 		if (this.enrichRunning) {
 			this.enrichAgain = true
@@ -6108,12 +6166,16 @@ export default class LibraryPlugin extends Plugin {
 			let complete = true
 			for (const file of files) {
 				if (this.unloaded) return
+				if (!force && !this.awake) {
+					complete = false
+					break
+				}
 				if (isTemplateFile(file.path)) continue
 				const fm = this.app.metadataCache.getFileCache(file)?.frontmatter
 				if (!fm) continue
 				const category = this.settings.categories.find(c => c.typeValue === toStr(fm.Type))
 				if (!category || (only && category.typeValue !== only.typeValue)) continue
-				if (!force && this.settings.enrichMarks[file.path] === this.manifest.version) continue
+				if (!force && this.settings.enrichMarks[file.path] === ENRICH_REVISION) continue
 				const provider = this.registry.forType(category.contentType)
 				const sourceId = toStr(fm['Source ID'])
 				// no Source ID, no provider, or Open Library (nothing to fetch by id): no request
@@ -6121,6 +6183,9 @@ export default class LibraryPlugin extends Plugin {
 				// an Open Library book has nothing to refetch but what it is about, asked once
 				const work = !fetches && category.contentType === 'book' && sourceId.startsWith('/works/') && !this.skipped('Description')
 					&& !hasDescription(await this.app.vault.read(file))
+				// nothing to look up: only its links are brought up to date, once for the whole library
+				const plain = !this.lookedUp(fm, category)
+				if (plain && !force && this.settings.enrichSwept === ENRICH_REVISION) continue
 				// offline every fetch would fail: leave the rest unmarked for the next launch
 				if ((fetches || work) && !navigator.onLine) {
 					complete = false
@@ -6129,6 +6194,7 @@ export default class LibraryPlugin extends Plugin {
 				// the walk also brings each note to the current link format (Genre/Creator/Cast links, no Related)
 				await this.syncNote(file)
 				if (this.unloaded) return
+				if (plain) continue
 
 				// only a fetched note is marked: a failed request (quota, outage) retries next pass.
 				// The mark goes in before the pause, so a key entered during it clears it too.
@@ -6151,7 +6217,7 @@ export default class LibraryPlugin extends Plugin {
 				}
 				if (ok) {
 					if (changed) updated++
-					this.settings.enrichMarks[file.path] = this.manifest.version
+					this.settings.enrichMarks[file.path] = ENRICH_REVISION
 					marked++
 					if (marked % 10 === 0) await this.persistSettings()
 				}
@@ -6161,6 +6227,10 @@ export default class LibraryPlugin extends Plugin {
 				}
 			}
 			if (complete && this.pruneEnrichMarks(files)) marked++
+			if (complete && !only && this.settings.enrichSwept !== ENRICH_REVISION) {
+				this.settings.enrichSwept = ENRICH_REVISION
+				marked++
+			}
 			if (marked > 0) await this.persistSettings()
 		} catch (e) {
 			console.error('Library: metadata pass error', e)
@@ -6174,8 +6244,21 @@ export default class LibraryPlugin extends Plugin {
 		if (force) new Notice(tr('notice.refreshedAll', { count: String(updated) }))
 	}
 
+	// has a source to ask about this note again: a video, a token or a hand-made note has none
+	private lookedUp(fm: Record<string, unknown>, category: ICategory): boolean {
+		const sourceId = toStr(fm['Source ID'])
+		const provider = this.registry.forType(category.contentType)
+		return category.contentType === 'game' || sourceId.startsWith('/works/') || (!!provider && !!sourceId && provider.refreshable?.(sourceId) !== false)
+	}
+
+	// only notes that are looked up keep a mark: the rest would fill the settings file with paths
 	private pruneEnrichMarks(files: TFile[]): boolean {
-		const present = new Set(files.map(file => file.path))
+		const present = new Set<string>()
+		for (const file of files) {
+			const fm = this.app.metadataCache.getFileCache(file)?.frontmatter
+			const category = fm ? this.settings.categories.find(c => c.typeValue === toStr(fm.Type)) : undefined
+			if (fm && category && this.lookedUp(fm, category)) present.add(file.path)
+		}
 		let pruned = false
 		for (const path of Object.keys(this.settings.enrichMarks)) {
 			if (present.has(path)) continue
@@ -6982,6 +7065,7 @@ export default class LibraryPlugin extends Plugin {
 		addScore('RAWG', ratingRawg, 'is-rawg')
 		addScore('Metacritic', ratingMc, 'is-mc')
 		addScore('BGG', fm['Rating BGG'] ? toStr(fm['Rating BGG']) : '', 'is-bgg')
+		addScore('Bangumi', fm['Rating Bangumi'] ? toStr(fm['Rating Bangumi']) : '', 'is-bangumi')
 		// platforms with their playtime and the trophy counts close the bar
 		if (badges.childElementCount > 0) scores.appendChild(badges)
 
@@ -8232,7 +8316,8 @@ export default class LibraryPlugin extends Plugin {
 		if (!this.settings.sortState || typeof this.settings.sortState !== 'object') this.settings.sortState = {}
 		if (!this.settings.filterState || typeof this.settings.filterState !== 'object') this.settings.filterState = {}
 		if (!Array.isArray(this.settings.searchFolded)) this.settings.searchFolded = []
-		if (typeof this.settings.shelfView !== 'boolean') this.settings.shelfView = false
+		// the shelf view, gone in 2.7.9
+		delete (this.settings as unknown as Record<string, unknown>).shelfView
 		if (!this.settings.extraAccounts || typeof this.settings.extraAccounts !== 'object') this.settings.extraAccounts = {}
 		// Obsidian closed while another account was switched in: the first account's state goes back
 		const swap = this.settings.accountSwap
@@ -8319,6 +8404,7 @@ export default class LibraryPlugin extends Plugin {
 		if (typeof this.settings.skipFields !== 'string') this.settings.skipFields = ''
 		if (!this.settings.psnTokens || typeof this.settings.psnTokens !== 'object') this.settings.psnTokens = null
 		if (!this.settings.enrichMarks || typeof this.settings.enrichMarks !== 'object') this.settings.enrichMarks = {}
+		if (typeof this.settings.enrichSwept !== 'string') this.settings.enrichSwept = ''
 		if (!this.settings.aboutMarks || typeof this.settings.aboutMarks !== 'object') this.settings.aboutMarks = {}
 		if (typeof this.settings.aboutLang !== 'string' || !this.settings.aboutLang) this.settings.aboutLang = getLanguage()
 		// categories earlier builds kept out of statistics: showTop, stats.rating, showRated

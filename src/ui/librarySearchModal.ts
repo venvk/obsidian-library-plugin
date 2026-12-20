@@ -3,7 +3,8 @@ import { formatNumber, tr } from '../i18n'
 import { toStr, toStrArray } from '../util'
 
 // The library's own notes, a group per category in the library's order.
-const PER_CATEGORY = 10
+// Every match gets a row, but only the first ones are filled at once; the rest when they near the screen.
+const FILLED = 30
 // a pause after typing, a finished word, or Enter starts the search
 const PAUSE_MS = 1000
 
@@ -49,12 +50,26 @@ export class LibrarySearchModal extends SuggestModal<Hit> {
 	private anchor: { group: number; top: number } | null = null
 	// what a note is searched by, read once per note while the search is open
 	private texts = new Map<TFile, { title: string; all: string }>()
+	private rendered = 0
+	private waiting = new Map<Element, Hit>()
+	private rows: IntersectionObserver
 
 	constructor(app: App, private groups: LibraryGroup[], private options: LibrarySearchOptions) {
 		super(app)
 		this.setPlaceholder(tr('modal.searchLibrary'))
-		// room for every category's share: the modal's own cap would cut the last ones
-		this.limit = groups.length * PER_CATEGORY
+		// every match: the modal's own cap would cut them
+		this.limit = groups.reduce((sum, group) => sum + group.files.length, 0)
+		this.rows = new IntersectionObserver((entries) => {
+			for (const { isIntersecting, target } of entries) {
+				const hit = isIntersecting ? this.waiting.get(target) : undefined
+				if (!hit) continue
+				this.rows.unobserve(target)
+				this.waiting.delete(target)
+				target.removeClass('is-waiting')
+				target.removeClass('is-square')
+				this.fillRow(hit, target as HTMLElement)
+			}
+		}, { root: this.resultContainerEl, rootMargin: '100% 0px' })
 		this.inputEl.addEventListener('keydown', (event) => {
 			if (event.key !== 'Enter' || !this.go) return
 			event.preventDefault()
@@ -110,7 +125,7 @@ export class LibrarySearchModal extends SuggestModal<Hit> {
 				if (found) scored.push({ file, score: found.score + (byTitle ? 1000 : 0) })
 			}
 			scored.sort((a, b) => b.score - a.score)
-			return scored.slice(0, PER_CATEGORY).map((hit, i) => ({ file: hit.file, group: index, head: i === 0, total: scored.length, folded: false }))
+			return scored.map((hit, i) => ({ file: hit.file, group: index, head: i === 0, total: scored.length, folded: false }))
 		})
 	}
 
@@ -132,6 +147,9 @@ export class LibrarySearchModal extends SuggestModal<Hit> {
 	}
 
 	private shown(): Hit[] {
+		this.rows.disconnect()
+		this.waiting.clear()
+		this.rendered = 0
 		const out: Hit[] = []
 		this.found.forEach((list, index) => {
 			const first = list[0]
@@ -182,6 +200,22 @@ export class LibrarySearchModal extends SuggestModal<Hit> {
 				this.toggle(hit.group)
 			})
 		}
+		if (this.rendered++ < FILLED) {
+			this.fillRow(hit, el)
+			return
+		}
+		el.addClass('is-waiting')
+		el.toggleClass('is-square', this.groups[hit.group]?.square === true)
+		this.waiting.set(el, hit)
+		this.rows.observe(el)
+	}
+
+	onClose(): void {
+		this.rows.disconnect()
+		super.onClose()
+	}
+
+	private fillRow(hit: Hit, el: HTMLElement): void {
 		const fm = this.app.metadataCache.getFileCache(hit.file)?.frontmatter
 		const row = el.createDiv({ cls: this.groups[hit.group]?.square ? 'library-suggest is-square' : 'library-suggest' })
 		// a small cover, loaded only when its row is on screen; a note without one keeps the titles in line

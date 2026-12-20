@@ -13,7 +13,7 @@ A game you play on several platforms gets one note. Library finds it by the plat
 
 A new Steam or Epic Games game gets the details from its store page right away. A new PlayStation, Nintendo, or EA App game starts with what the platform gives, the name, cover, and playtime; genres, creators, and the trailer are looked up afterwards, one game at a time.
 
-Imports run once a day while Obsidian is open on desktop, and right after you connect. Run one now with `Import PlayStation games and trophies`, `Import Steam library`, `Import Nintendo games`, `Import Epic Games library`, or `Import EA App library`. A large library takes a few minutes.
+Imports run once a day on desktop while a Library tab is open, and right after you connect. Run one now with `Import PlayStation games and trophies`, `Import Steam library`, `Import Nintendo games`, `Import Epic Games library`, or `Import EA App library`. A large library takes a few minutes.
 
 ## PlayStation
 

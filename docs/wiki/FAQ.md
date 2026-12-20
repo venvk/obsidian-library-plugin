@@ -42,7 +42,7 @@ Nintendo lets only its own app read play activity, and checks that requests come
 
 ## When does Library go online?
 
-When you search, refresh, sync, or share; when you open a library note, at most once in 5 minutes per note; and once after an update or a key change. Connected accounts import once a day on desktop, and the air dates of the series and anime you are watching are checked twice a day. Covers load from their image addresses. There is no telemetry and no self-update. The README lists every host Library contacts and what it sends. Turning off Show recommendations stops the requests for similar titles.
+When you search, refresh, sync, or share; when you open a library note, at most once in 5 minutes per note; and while a Library tab is open. Only then do connected accounts import (once a day, on desktop), the air dates of what you are watching update (twice a day), and existing notes get new details after an update or a key change. With the tab closed, nothing runs in the background. Covers load from their image addresses. There is no telemetry and no self-update. [[Network and privacy|Network-and-privacy]] lists every host Library contacts and what it sends. Turning off Show recommendations stops the requests for similar titles.
 
 ## Does it work on mobile?
 
