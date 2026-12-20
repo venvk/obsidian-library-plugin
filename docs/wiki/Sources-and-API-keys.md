@@ -4,22 +4,24 @@ Every kind of title is searched in open sources that need no key:
 | --- | --- |
 | Movies, series | Cinemeta, Wikidata |
 | Books | Open Library |
-| Games | Steam, Wikidata |
-| Anime | MyAnimeList, AniList, Kitsu |
-| Comics | Wikidata; AniList for manga, manhwa, and light novels |
+| Games | Steam, Wikidata, Bangumi |
+| Anime | MyAnimeList, AniList, Kitsu, Bangumi |
+| Comics | Wikidata; AniList for manga, manhwa, and light novels; Bangumi for manga |
 | Music | Deezer |
 | Board games | Wikidata, then BoardGameGeek for the details |
 | Collections | TCGdex, Scryfall and YGOPRODeck |
 
 Anime results come from all three sites at once, MyAnimeList's first. A title two sites list shows once.
 
+[Bangumi](https://bgm.tv) is asked when you search in Chinese or Japanese, or when Obsidian is in one of those languages. Results for a Chinese or Japanese search start with it. A note made from it has the Bangumi score in `Rating Bangumi` and a description in Chinese. It doesn't sync with AniList, MyAnimeList, or Kitsu, so pick their result for a title you track there.
+
 ## Descriptions
 
-A note gets what its title is about as a folded **Description** callout at the end of its text. It comes from the source the note came from: Cinemeta or TMDB for movies and series, MyAnimeList or AniList for anime and manga, Steam or RAWG for games, Open Library or Google Books for books, Comic Vine for comics. A game no source describes (one known only by a console's id, or while RAWG is out of reach) is looked up on Wikipedia by its name. Music and collectibles have none.
+A note gets what its title is about as a folded **Description** callout at the end of its text. It comes from the source the note came from: Cinemeta or TMDB for movies and series, MyAnimeList, AniList or Bangumi for anime and manga, Steam or RAWG for games, Open Library or Google Books for books, Comic Vine for comics. A game no source describes (one known only by a console's id, or while RAWG is out of reach) is looked up on Wikipedia by its name. Music and collectibles have none.
 
 With Obsidian in a language other than English, Library looks for the text in that language first: Steam's and TMDB's own translations, then the opening of the title's Wikipedia article. When neither has it, the source's English text is used. A title whose source has no description gets the Wikipedia opening too.
 
-The note's Refresh button fetches it again in Obsidian's current language, unless you edited it. Otherwise it is written once: edit it or fold it open, and Library leaves it alone. Delete it and the next refresh brings it back; to keep it out for good, add `Description` to [[Skip properties|Templates-and-skipped-properties]]. Notes made before 2.6.5 get theirs in the background after the update.
+The note's Refresh button fetches it again in Obsidian's current language, unless you edited it. Otherwise it is written once: edit it or fold it open, and Library leaves it alone. After you switch Obsidian's language, each note gets its description in the new one the next time you open it. Delete it and the next refresh brings it back; to keep it out for good, add `Description` to [[Skip properties|Templates-and-skipped-properties]]. Notes made before 2.6.5 get theirs in the background after the update.
 
 ## Collections
 
@@ -101,6 +103,8 @@ Create a free account at [numista.com](https://en.numista.com/api/) and request 
 ## Audiobooks
 
 Searching a book also finds its audiobooks on Audible, Apple Books, LibriVox and the Internet Archive, with no key. A card says **Book** or **Audiobook** and how long it runs.
+
+Paste an ISBN, with or without hyphens, to find that exact edition, with its own cover and page count.
 
 ## IMDb search
 

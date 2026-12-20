@@ -26,7 +26,7 @@ Anime goes to your Anime category. Manga goes to a comics category of its own, m
 
 Progress only moves forward, and a site's score fills `My Rating` only while the note has none. A note you edited since the last sync keeps your progress and score.
 
-Imports run on desktop once a day. Run one now with `Import from AniList`, `Import from MyAnimeList`, or `Import from Kitsu`; these work on mobile too.
+Imports run on desktop once a day, while a Library tab is open. Run one now with `Import from AniList`, `Import from MyAnimeList`, or `Import from Kitsu`; these work on mobile too.
 
 ## What goes back
 

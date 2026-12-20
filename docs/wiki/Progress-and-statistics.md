@@ -17,6 +17,8 @@ Until you tick anything, the first episodes up to the `Progress` count show as w
 
 Chapters come from an edition's table of contents on Open Library. Library looks through every Open Library edition of the book, and other Open Library records of the same title and author, so more books get their chapters automatically. When none is found, Add chapters in the note header takes a chapter count or one title per line. From then on `Progress` counts chapters instead of pages, and the pages you had read carry over as the same share of chapters.
 
+The pencil edits the chapter list. A chapter's notes button opens a section with its name in the note, for quotes and thoughts.
+
 Without chapters, `Progress` counts pages. Change the first number by hand as you read.
 
 A book is done when its progress is full, and then hides it; there is no `Complete` to switch.

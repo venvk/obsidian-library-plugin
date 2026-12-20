@@ -6,7 +6,7 @@ General rules for connected accounts, such as where sign-ins are kept and what D
 
 Press Connect and sign in on the site's own page in the window that opens. The window closes when you reach the site's home page (on Netflix, the profile's Browse page), and the first import starts right away.
 
-Imports then run once a day while Obsidian is open on desktop. There is no command to start one by hand. If the site has signed you out, Library shows "Connect IMDb in settings first" (or Netflix) and marks it Not connected; press Connect again.
+Imports then run once a day on desktop while a Library tab is open. There is no command to start one by hand. If the site has signed you out, Library shows "Connect IMDb in settings first" (or Netflix) and marks it Not connected; press Connect again.
 
 ## IMDb
 

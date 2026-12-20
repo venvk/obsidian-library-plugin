@@ -4,7 +4,7 @@ General rules for connected accounts, such as where sign-ins are kept and what D
 
 ## Connect
 
-Press Connect and sign in with your Google account in the window that opens. The window closes when YouTube opens, and the first import starts right away. Imports then run once a day while Obsidian is open on desktop, and the Update button at the top of the Library tab runs one now.
+Press Connect and sign in with your Google account in the window that opens. The window closes when YouTube opens, and the first import starts right away. Imports then run once a day on desktop while a Library tab is open, and the Update button at the top of the Library tab runs one now.
 
 If YouTube has signed you out, Library says so, marks YouTube Not connected, and leaves your notes as they are; press Connect again.
 

@@ -6,7 +6,7 @@ General rules for connected accounts, such as where sign-ins are kept and what D
 
 Press Connect. A window shows a short code and an Open trakt.tv button. Open the page, sign in to Trakt if it asks, and enter the code. The window closes by itself once Trakt confirms, and the first import starts right away. The code works for 10 minutes; after that, close the window and press Connect again.
 
-Imports then run once a day while Obsidian is open on desktop. Run one by hand with `Import from Trakt`, on desktop or mobile.
+Imports then run once a day on desktop while a Library tab is open. Run one by hand with `Import from Trakt`, on desktop or mobile.
 
 ## What comes in
 
@@ -30,7 +30,7 @@ A moment after you change a note, on desktop or mobile:
 
 Episodes and movies sent this way get the day you sent them as their watch date, because a note doesn't keep the day you watched them.
 
-After you connect, your library goes to Trakt too: notes Trakt doesn't have yet are sent one at a time in the background, a second and a half apart. If Obsidian closes before it finishes, it carries on a minute and a half after the next start. So connecting rates on Trakt every title you scored in Library, and adds every title you haven't started to the watchlist.
+After you connect, your library goes to Trakt too: notes Trakt doesn't have yet are sent one at a time in the background, a second and a half apart. It pauses when you close the Library tab and carries on when you open it again. So connecting rates on Trakt every title you scored in Library, and adds every title you haven't started to the watchlist.
 
 ## Disconnect
 

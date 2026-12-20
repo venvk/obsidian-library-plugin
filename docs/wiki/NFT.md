@@ -2,7 +2,7 @@ Library shows the NFTs your wallets hold as notes, one note per collection, in a
 
 ## Add a wallet
 
-Open **Settings > Library > NFT** and paste an address. Add as many as you like, in any order: the plugin works out the network from the address. The first read starts a few seconds later and runs by itself, then once a day. **Update all** in the Library tab's header reads it at once.
+Open **Settings > Library > NFT** and paste an address. Add as many as you like, in any order: the plugin works out the network from the address. The first read starts a few seconds later and runs by itself, then once a day while a Library tab is open. **Update all** in the Library tab's header reads it at once.
 
 NFTs are read on desktop. The notes sync to your phone like any other.
 
