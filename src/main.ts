@@ -32,6 +32,7 @@ import { BGG_PREFIX, BoardGameProvider } from './providers/boardgames'
 import { COLLECTIBLE_SOURCE, CollectibleProvider, setCards, type SetCard } from './providers/collectibles'
 import { CERTIFICATE_SOURCE, CertificateProvider, drawnCertificate } from './providers/certificates'
 import { MissingModal } from './ui/missingModal'
+import { BangumiProvider } from './providers/bangumi'
 import { AnimeProvider } from './providers/anime'
 import { MalProvider } from './providers/mal'
 import { KitsuProvider } from './providers/kitsu'
@@ -163,7 +164,7 @@ const NFT_DATA_VERSION = 1
 // a collectible's condition, stored in English, shown translated
 const CONDITIONS = ['mint', 'nearMint', 'excellent', 'good', 'played', 'poor']
 
-const SOURCE_SCORES = ['Rating IMDB', 'Rating RT', 'Rating MC', 'Rating RAWG', 'Rating AniList', 'Rating MAL', 'Rating BGG']
+const SOURCE_SCORES = ['Rating IMDB', 'Rating RT', 'Rating MC', 'Rating RAWG', 'Rating AniList', 'Rating MAL', 'Rating BGG', 'Rating Bangumi']
 
 // a category, or a medium whose category is created with its first note
 type Target = ICategory | ContentType
@@ -413,20 +414,23 @@ export default class LibraryPlugin extends Plugin {
 			openLibrary
 		))
 		const trailers = new GameTrailerFinder(() => ({ id: this.apiKey('twitchClientId'), secret: this.apiKey('twitchClientSecret') }))
+		const bangumi = new BangumiProvider(() => this.settings)
 		this.registry.register(new GameAggregatorProvider(
 			new RawgProvider(() => this.apiKey('rawgApiKey'), trailers),
 			new SteamProvider(trailers),
-			new WikidataGameProvider()
+			new WikidataGameProvider(),
+			bangumi
 		))
 		this.registry.register(new DeezerProvider())
 		this.registry.register(new BoardGameProvider())
 		this.registry.register(new CollectibleProvider(() => this.apiKey('numistaApiKey')))
 		this.registry.register(new CertificateProvider())
-		this.registry.register(new AnimeAggregatorProvider(new AnimeProvider(() => this.settings), new MalProvider(() => MAL_CLIENT_ID, () => this.settings), new KitsuProvider(() => this.settings)))
+		this.registry.register(new AnimeAggregatorProvider(new AnimeProvider(() => this.settings), new MalProvider(() => MAL_CLIENT_ID, () => this.settings), new KitsuProvider(() => this.settings), bangumi))
 		this.registry.register(new ComicsAggregatorProvider(
 			new ComicsProvider(() => this.apiKey('comicVineApiKey')),
 			new WikidataComicProvider(),
-			new MangaProvider(() => this.settings)
+			new MangaProvider(() => this.settings),
+			bangumi
 		))
 		this.settingTab = new LibrarySettingTab(this.app, this)
 		this.addSettingTab(this.settingTab)
@@ -7061,6 +7065,7 @@ export default class LibraryPlugin extends Plugin {
 		addScore('RAWG', ratingRawg, 'is-rawg')
 		addScore('Metacritic', ratingMc, 'is-mc')
 		addScore('BGG', fm['Rating BGG'] ? toStr(fm['Rating BGG']) : '', 'is-bgg')
+		addScore('Bangumi', fm['Rating Bangumi'] ? toStr(fm['Rating Bangumi']) : '', 'is-bangumi')
 		// platforms with their playtime and the trophy counts close the bar
 		if (badges.childElementCount > 0) scores.appendChild(badges)
 
@@ -8311,7 +8316,8 @@ export default class LibraryPlugin extends Plugin {
 		if (!this.settings.sortState || typeof this.settings.sortState !== 'object') this.settings.sortState = {}
 		if (!this.settings.filterState || typeof this.settings.filterState !== 'object') this.settings.filterState = {}
 		if (!Array.isArray(this.settings.searchFolded)) this.settings.searchFolded = []
-		if (typeof this.settings.shelfView !== 'boolean') this.settings.shelfView = false
+		// the shelf view, gone in 2.7.9
+		delete (this.settings as unknown as Record<string, unknown>).shelfView
 		if (!this.settings.extraAccounts || typeof this.settings.extraAccounts !== 'object') this.settings.extraAccounts = {}
 		// Obsidian closed while another account was switched in: the first account's state goes back
 		const swap = this.settings.accountSwap

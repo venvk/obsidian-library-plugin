@@ -99,6 +99,8 @@ export function shareRatings(fm: Frontmatter): string[] {
 	if (mc) ext.push(`MC ${mc}`)
 	const anilist = toStr(fm['Rating AniList']).trim()
 	if (anilist) ext.push(`AniList ${anilist}`)
+	const bangumi = toStr(fm['Rating Bangumi']).trim()
+	if (bangumi) ext.push(`Bangumi ${bangumi}`)
 	return ext
 }
 
