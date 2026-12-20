@@ -1182,6 +1182,13 @@ sort trigger, the chosen one in the accent colour. */
 	margin-right: 0;
 }
 
+/* the end of the drawn cards: it takes no space, reaching it draws more */
+.library-grid-more {
+	width: 1px;
+	height: 1px;
+	align-self: end;
+}
+
 .library-view .library-grid .library-card {
 	width: auto;
 }
@@ -1281,6 +1288,17 @@ sort trigger, the chosen one in the accent colour. */
 	object-fit: cover;
 	border-radius: 4px;
 	flex-shrink: 0;
+}
+
+/* a match not filled yet keeps its row's height, so the list scrolls true */
+.suggestion-item.is-waiting::after {
+	content: "";
+	display: block;
+	height: 54px;
+}
+
+.suggestion-item.is-waiting.is-square::after {
+	height: 36px;
 }
 
 .library-suggest-info {

@@ -1132,6 +1132,9 @@ export class LibraryRenderer {
 	}
 }
 
+// Cards drawn at a time: a section draws its first ones, and more as the end of the drawn part nears the screen.
+const CARD_PAGE = 60
+
 export class LibraryView extends ItemView {
 	private plugin: LibraryPlugin
 	private renderTimer: number | null = null
@@ -1144,6 +1147,12 @@ export class LibraryView extends ItemView {
 	private shown = new Map<string, string>()
 
 	private r: LibraryRenderer
+	// how many cards each section had drawn, so a redraw keeps the place in a long one
+	private drawn = new Map<string, number>()
+	private pages: IntersectionObserver | null = null
+	private more = new Map<Element, () => void>()
+	// a change came while the tab was out of sight: it is drawn once the tab shows again
+	private stale = false
 
 	constructor(leaf: WorkspaceLeaf, plugin: LibraryPlugin) {
 		super(leaf)
@@ -1195,7 +1204,10 @@ export class LibraryView extends ItemView {
 		this.addAction('refresh-cw', tr('cmd.updateAll'), () => void this.plugin.updateAll())
 		this.addAction('search', tr('cmd.searchLibrary'), () => this.plugin.openLibrarySearch())
 		this.addAction('plus', tr('cmd.addContent'), () => this.plugin.openAddContent())
+		this.registerEvent(this.app.workspace.on('layout-change', () => this.drawIfStale()))
+		this.registerEvent(this.app.workspace.on('active-leaf-change', () => this.drawIfStale()))
 		this.render()
+		this.plugin.libraryOpened(this)
 	}
 
 	// A redraw rebuilds every card: in a big library it takes a second or more, so while notes keep changing
@@ -1212,8 +1224,17 @@ export class LibraryView extends ItemView {
 			const hovered = this.renderHeld < 3 && !!this.contentEl.querySelector('.library-card:hover, .library-spine:hover')
 			if (hovered) this.renderHeld++
 			if (hovered || this.contentEl.querySelector('.library-sort-menu.open')) this.scheduleRender()
-			else this.render()
+			else this.refresh()
 		}, Math.max(300, this.renderMs * 4))
+	}
+
+	refresh(): void {
+		if (this.contentEl.isShown()) this.render()
+		else this.stale = true
+	}
+
+	private drawIfStale(): void {
+		if (this.stale && this.contentEl.isShown()) this.render()
 	}
 
 	private isLibraryNote(fm: Record<string, unknown> | undefined): boolean {
@@ -1236,8 +1257,15 @@ export class LibraryView extends ItemView {
 		const started = performance.now()
 		window.setTimeout(() => { this.renderMs = performance.now() - started }, 0)
 		this.renderHeld = 0
+		this.stale = false
 		const root = this.contentEl
 		const scrollTop = root.scrollTop
+		this.pages?.disconnect()
+		this.more.clear()
+		// a screen ahead each way: down the page, and along a folded row
+		this.pages = new IntersectionObserver((entries) => {
+			for (const entry of entries) if (entry.isIntersecting) this.more.get(entry.target)?.()
+		}, { root, rootMargin: '100% 100%' })
 		root.empty()
 		root.addClass('library-view')
 
@@ -1606,8 +1634,36 @@ export class LibraryView extends ItemView {
 				}
 				return sortAsc ? cmp : -cmp
 			})
+			const old = grid.querySelector('.library-grid-more')
+			if (old) {
+				this.pages?.unobserve(old)
+				this.more.delete(old)
+			}
 			grid.empty()
-			for (const card of sorted) this.r.renderCard(grid, card)
+			let at = 0
+			const draw = (upTo: number): void => {
+				for (; at < Math.min(upTo, sorted.length); at++) {
+					const card = sorted[at]
+					if (card) this.r.renderCard(grid, card)
+				}
+				this.drawn.set(spec.sortId, at)
+			}
+			draw(Math.max(CARD_PAGE, this.drawn.get(spec.sortId) ?? 0))
+			if (at >= sorted.length) return
+			const end = grid.createDiv({ cls: 'library-grid-more' })
+			this.more.set(end, () => {
+				draw(at + CARD_PAGE)
+				this.pages?.unobserve(end)
+				if (at >= sorted.length) {
+					this.more.delete(end)
+					end.remove()
+					return
+				}
+				// observed anew: one still in sight after its page reports again
+				grid.appendChild(end)
+				this.pages?.observe(end)
+			})
+			this.pages?.observe(end)
 		}
 
 		sortOptions.forEach(opt => {
@@ -1625,6 +1681,7 @@ export class LibraryView extends ItemView {
 				item.addClass('active')
 				updateTrigger()
 				sortMenu.removeClass('open')
+				this.drawn.delete(spec.sortId)
 				renderGrid()
 				this.writeSort(spec.sortId, currentSort, sortAsc)
 			})
@@ -1659,6 +1716,9 @@ export class LibraryView extends ItemView {
 
 	async onClose(): Promise<void> {
 		if (this.renderTimer) window.clearTimeout(this.renderTimer)
+		this.pages?.disconnect()
+		this.more.clear()
 		this.r.disconnect()
+		this.plugin.libraryClosed(this)
 	}
 }
