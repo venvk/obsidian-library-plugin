@@ -1,4 +1,4 @@
-import { Platform } from 'obsidian'
+import { Platform, setIcon } from 'obsidian'
 
 // the partition the sign-in window keeps its sessions in (watchSites.ts)
 const SIGN_IN_PARTITION = 'persist:library-auth'
@@ -114,6 +114,19 @@ export function createEmbedPlayer(embed: Embed, title: string): HTMLElement {
 			cls: 'note-header-webview',
 			attr: { src: `https://www.youtube.com/embed/${id}`, partition: SIGN_IN_PARTITION, httpreferrer: 'https://obsidian.md/', title },
 		}))
+		return wrapper
+	}
+	// iOS has neither: its pages (capacitor://) send no referrer, so the still opens the video in YouTube.
+	if (embed.kind === 'youtube' && Platform.isIosApp) {
+		const id = embed.src.slice(embed.src.lastIndexOf('/') + 1)
+		const link = createEl('a', {
+			cls: 'note-header-still',
+			href: `https://www.youtube.com/watch?v=${id}`,
+			attr: { 'aria-label': title, target: '_blank', rel: 'noopener' },
+		})
+		link.appendChild(createEl('img', { attr: { src: `https://i.ytimg.com/vi/${id}/hqdefault.jpg`, alt: '' } }))
+		setIcon(link.appendChild(createSpan()), 'play')
+		wrapper.appendChild(link)
 		return wrapper
 	}
 	const src = embed.src

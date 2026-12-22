@@ -1,4 +1,4 @@
-import { App, ItemView, WorkspaceLeaf, TFile, getLanguage, setIcon, setTooltip } from 'obsidian'
+import { App, ItemView, Menu, Platform, WorkspaceLeaf, TFile, getLanguage, setIcon, setTooltip } from 'obsidian'
 import { airingLabel, type Airing } from './airing'
 import type LibraryPlugin from './main'
 import { categoryLabel, ownCreators, sectionOrder, NFT_CATEGORY, isNftCategory } from './categories'
@@ -1076,6 +1076,23 @@ export class LibraryView extends ItemView {
 		return tr('view.title')
 	}
 
+	private rareActions(): Array<[string, string, () => void]> {
+		const actions: Array<[string, string, () => void]> = [
+			['link', tr('cmd.rebuildLinks'), () => void this.plugin.rebuildGraphLinks()],
+			['files', tr('cmd.findDuplicates'), () => this.plugin.openDuplicates()],
+			['database', tr('cmd.refreshAll'), () => void this.plugin.refreshAll()],
+			['network', tr('cmd.libraryMap'), () => void this.plugin.buildLibraryMap()],
+		]
+		if (Object.keys(this.plugin.settings.nftWallets).length > 0) actions.unshift(['merge', tr('cmd.consolidateNft'), () => void this.plugin.consolidateNftNotes(true)])
+		return actions
+	}
+
+	onPaneMenu(menu: Menu, source: string): void {
+		super.onPaneMenu(menu, source)
+		if (!Platform.isPhone) return
+		for (const [icon, title, run] of this.rareActions()) menu.addItem(item => item.setIcon(icon).setTitle(title).onClick(run))
+	}
+
 	getIcon(): string {
 		return 'library'
 	}
@@ -1097,17 +1114,13 @@ export class LibraryView extends ItemView {
 			this.contentEl.querySelectorAll('.library-sort-menu.open').forEach(m => m.removeClass('open'))
 		})
 		// in the tab's header, right to left: each new action goes in front
-		if (Object.keys(this.plugin.settings.nftWallets).length > 0) this.addAction('merge', tr('cmd.consolidateNft'), () => void this.plugin.consolidateNftNotes(true))
-		this.addAction('link', tr('cmd.rebuildLinks'), () => void this.plugin.rebuildGraphLinks())
-		this.addAction('files', tr('cmd.findDuplicates'), () => this.plugin.openDuplicates())
-		this.addAction('database', tr('cmd.refreshAll'), () => void this.plugin.refreshAll())
+		// a phone has room for five: the rest wait in the tab's own menu (onPaneMenu)
+		if (!Platform.isPhone) for (const [icon, title, run] of this.rareActions()) this.addAction(icon, title, run)
 		this.addAction('settings', tr('cmd.openSettings'), () => {
 			const setting = (this.app as unknown as { setting: { open(): void; openTabById(id: string): void } }).setting
 			setting.open()
 			setting.openTabById(this.plugin.manifest.id)
 		})
-		// the map has its own command; this is the same thing one press away
-		this.addAction('network', tr('cmd.libraryMap'), () => void this.plugin.buildLibraryMap())
 		// one press, every platform: forces what would otherwise wait for the daily timers
 		this.addAction('refresh-cw', tr('cmd.updateAll'), () => void this.plugin.updateAll())
 		this.addAction('search', tr('cmd.searchLibrary'), () => this.plugin.openLibrarySearch())
