@@ -235,8 +235,10 @@ export function rankableProperties(frontmatters: Record<string, unknown>[], cove
 export function propertyValues(fm: Record<string, unknown>, property: string): string[] {
 	const lower = property.toLowerCase()
 	const values: string[] = []
-	for (const [key, value] of Object.entries(fm)) {
-		if (key.trim().toLowerCase() !== lower) continue
+	for (const key of Object.keys(fm)) {
+		// asked of every note for every top: the length settles most keys without building a string
+		if (key !== property && (key.length < lower.length || key.trim().toLowerCase() !== lower)) continue
+		const value = fm[key]
 		// Numbers count too ("Top: Year"): toStrArray would drop them.
 		const list = typeof value === 'number' && Number.isFinite(value) ? [String(value)] : toStrArray(value)
 		values.push(...list.map(linkLabel))

@@ -84,9 +84,19 @@ export function compactNumber(value: number): string {
 	return formatNumber(value, { notation: 'compact', maximumFractionDigits: 1 })
 }
 
+// A format costs far more to make than to use, and one draw of the library prints hundreds of numbers.
+const numberFormats = new Map<string, Intl.NumberFormat>()
+
+function numberFormat(lang: string, options?: Intl.NumberFormatOptions): Intl.NumberFormat {
+	const key = lang + JSON.stringify(options ?? {})
+	let format = numberFormats.get(key)
+	if (!format) numberFormats.set(key, format = new Intl.NumberFormat(lang, options))
+	return format
+}
+
 export function formatNumber(value: number, options?: Intl.NumberFormatOptions): string {
 	try {
-		return value.toLocaleString(getLanguage() + '-u-nu-latn', options)
+		return numberFormat(getLanguage() + '-u-nu-latn', options).format(value)
 	} catch {
 		return String(value)
 	}
