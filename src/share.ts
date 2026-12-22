@@ -1,7 +1,7 @@
 import { App, requestUrl, TFile } from 'obsidian'
 import { RATING_RT_ICON } from './constants'
 import { tr } from './i18n'
-import { coverValue, isCollectible, isWalletAddress, latestNftMintDate, linkLabel, publicHttpsUrl, sanitizeFilename, toStr, toStrArray } from './util'
+import { coverFile, coverValue, isCollectible, isWalletAddress, latestNftMintDate, linkLabel, publicHttpsUrl, sanitizeFilename, toStr, toStrArray } from './util'
 import { INITIALS, MARKS, PLATFORM_COLORS, platformFamily } from './ui/platformIcons'
 
 const W = 1200
@@ -20,9 +20,7 @@ async function loadCoverBytes(app: App, rawCover: unknown): Promise<ArrayBuffer 
 		const resp = await requestUrl({ url, throw: false })
 		return resp.status === 200 ? resp.arrayBuffer : null
 	}
-	const match = s.match(/\[\[([^\]|]+)/)
-	const path = (match?.[1] ?? s).replace(/^!?\[\[|\]\]$/g, '').trim()
-	const file = app.metadataCache.getFirstLinkpathDest(path, '')
+	const file = coverFile(app, s)
 	if (file) return app.vault.readBinary(file)
 	return null
 }
