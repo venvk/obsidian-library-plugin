@@ -23,8 +23,8 @@ export const SITE_SIGN_IN: Record<WatchSite, string> = {
 	// Exceed LMS, where Google for Education issues its certificates, signs in with Google: the session YouTube's
 	// sign-in left leaves only the account to pick
 	googleedu: 'https://edu.exceedlms.com/authentication/google_authentication',
-	// OpenAI Academy issues through Accredible, whose wallet asks for a sign-in by itself
-	openai: 'https://www.credential.net/profile',
+	// OpenAI Academy issues through Accredible, which signs in on its own host and hands the window to credential.net
+	openai: 'https://v2.accounts.accredible.com/login?app=recipient-portal&origin=https%3A%2F%2Fwww.credential.net',
 	bgg: 'https://boardgamegeek.com/login',
 }
 

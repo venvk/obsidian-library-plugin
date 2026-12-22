@@ -2447,6 +2447,11 @@ sort trigger, the chosen one in the accent colour. */
 	color: #4285f4;
 }
 
+.library-platform-row-icon.is-openai {
+	background-color: #000000;
+	color: #ffffff;
+}
+
 .library-platform-row-icon.is-claudeacademy {
 	background-color: #d97757;
 	color: #ffffff;
