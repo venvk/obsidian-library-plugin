@@ -3,6 +3,7 @@ The Certificates category keeps your certificates and badges. Paste the link to 
 These links work:
 
 - Credly badges;
+- OpenAI Academy certificates, and any other on Accredible (`credential.net`);
 - Claude Academy badges;
 - Anthropic Academy certificates (Skilljar);
 - Google for Education certificates, and other awards on Exceed LMS;
