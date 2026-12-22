@@ -471,6 +471,22 @@
 	flex-grow: 1;
 }
 
+/* Too narrow for one line: the name and counts on the first, all the buttons on the second. */
+@container library (max-width: 640px) {
+	.library-section-heading::before {
+		content: "";
+		order: 1;
+		flex-basis: 100%;
+		margin-top: -12px;
+	}
+
+	.library-section-heading > .library-sort-dropdown,
+	.library-section-heading > .library-toolbar-spacer,
+	.library-section-heading > .library-category-map-btn {
+		order: 2;
+	}
+}
+
 /* A category's filters: the sort trigger's look, the chosen one in the
    accent colour; their menus open from the left and scroll when long. */
 .library-sort-dropdown .library-sort-trigger.is-active {
@@ -1500,6 +1516,19 @@ sort trigger, the chosen one in the accent colour. */
 
 	.library-time-col {
 		max-width: none;
+	}
+}
+
+/* A phone holds two tops side by side; after the base rules, which it overrides. */
+@container library (max-width: 640px) {
+	.library-stats-tops {
+		grid-template-columns: repeat(auto-fit, minmax(max(140px, (100% - 48px) / 4), 1fr));
+		column-gap: 16px;
+	}
+
+	/* the activity grid shows as many months as fit */
+	.library-stats-tops > .library-profile-panel {
+		grid-column: 1 / -1;
 	}
 }
 
@@ -2682,6 +2711,13 @@ sort trigger, the chosen one in the accent colour. */
 	gap: 24px;
 	align-items: stretch;
 	padding: 14px 18px;
+}
+
+/* the rule above outranks the one that stacks a narrow panel, so it is said again here */
+@container library (max-width: 640px) {
+	.library-stats-taste .library-taste {
+		grid-template-columns: minmax(0, 1fr);
+	}
 }
 
 .library-stats-taste .library-taste-side {
