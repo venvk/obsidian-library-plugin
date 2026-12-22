@@ -506,6 +506,7 @@ export class LibrarySettingTab extends PluginSettingTab {
 				rows: [
 					{ name: "Claude Academy", desc: tr("settings.claudeacademy.desc"), render: (row) => this.siteAccount(row, "claudeacademy") },
 					{ name: "Google for Education", desc: tr("settings.googleedu.desc"), render: (row) => this.siteAccount(row, "googleedu") },
+					{ name: "OpenAI Academy", desc: tr("settings.openai.desc"), render: (row) => this.siteAccount(row, "openai") },
 				],
 			},
 			{

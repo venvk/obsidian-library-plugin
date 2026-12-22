@@ -30,7 +30,7 @@ import { GameTrailerFinder } from './providers/gameTrailer'
 import { DeezerProvider } from './providers/deezer'
 import { BGG_PREFIX, BoardGameProvider } from './providers/boardgames'
 import { COLLECTIBLE_SOURCE, CollectibleProvider, setCards, type SetCard } from './providers/collectibles'
-import { CERTIFICATE_SOURCE, CertificateProvider, drawnCertificate } from './providers/certificates'
+import { CERTIFICATE_SOURCE, CertificateProvider, credentialId, drawnCertificate } from './providers/certificates'
 import { MissingModal } from './ui/missingModal'
 import { BangumiProvider } from './providers/bangumi'
 import { AnimeProvider } from './providers/anime'
@@ -59,7 +59,7 @@ import { ShareModal, shareTargetFromFile } from './ui/shareModal'
 import { CoverModal } from './ui/coverModal'
 import { ANILIST_CLIENT_ID, aniListViewer, anilistAuthUrl, deleteEntry, fetchList, listStatus, pushEntry, toTenPoint, tokenFromRedirect, type AniListEntry } from './anilistSync'
 import { recommendationsFor, type Recommendation } from './recommendations'
-import { SITE_NAME, SITE_SIGN_IN, ACADEMY_SIGNED_IN, BGG_SIGNED_IN, EXCEED_SIGNED_IN, bggCollection, academyBadge, academyBadges, certificatePicture, exceedCertificates, imdbHistory, netflixHistory, netflixRate, thumbOf, type NetflixEpisode, imdbRate, imdbRatingDelete, imdbSeason, imdbWatchlistAdd, imdbWatchlistRemove, netflixAddToList, netflixHideEpisodes, netflixHideViewing, seasonIndex, signedInAt, type EpisodeRating, type ImdbEcho, type WatchSite, type WatchedTitle } from './watchSites'
+import { SITE_NAME, SITE_SIGN_IN, ACADEMY_SIGNED_IN, ACCREDIBLE_SIGNED_IN, BGG_SIGNED_IN, EXCEED_SIGNED_IN, bggCollection, academyBadge, academyBadges, accredibleCertificates, certificatePicture, exceedCertificates, imdbHistory, netflixHistory, netflixRate, thumbOf, type NetflixEpisode, imdbRate, imdbRatingDelete, imdbSeason, imdbWatchlistAdd, imdbWatchlistRemove, netflixAddToList, netflixHideEpisodes, netflixHideViewing, seasonIndex, signedInAt, type EpisodeRating, type ImdbEcho, type WatchSite, type WatchedTitle } from './watchSites'
 import { earnedAchievements, gameAchievements, playtimeHours, steamAuthUrl, steamIdFromRedirect, steamLanguage, steamSession, type SteamSession } from './steamLibrary'
 import { MAL_CLIENT_ID, anilistIdsFor, anilistMangaIdsFor, animeIds, codeFromRedirect, deleteMalEntry, exchangeCode, fetchMalList, isExpired, makeVerifier, mangaIds, malAuthUrl, malClientPair, malIdsFor, malMangaIdsFor, malStatus, pushMalEntry, refreshTokens, type MalEntry } from './malSync'
 import { deleteKitsuEntry, externalIdsFor, fetchKitsuList, findKitsuEntry, isKitsuExpired, KITSU_SESSION_PROBE, kitsuIdsFor, kitsuPasswordGrant, kitsuRefreshGrant, kitsuStatus, kitsuViewer, pushKitsuEntry, tokensFromKitsuSession, type KitsuEntry, type KitsuTokens } from './kitsuSync'
@@ -237,7 +237,7 @@ const ENRICH_STEP_DELAY = 700
 const ENRICH_REVISION = '2.7.8'
 // the Library tab draws before the background work starts
 const BACKGROUND_DELAY = 3000
-const WATCH_SITES: WatchSite[] = ['imdb', 'netflix', 'youtube', 'claudeacademy', 'googleedu', 'bgg']
+const WATCH_SITES: WatchSite[] = ['imdb', 'netflix', 'youtube', 'claudeacademy', 'googleedu', 'openai', 'bgg']
 // the widest a note header grows, in px
 const HEADER_MAX_WIDTH = 1500
 
@@ -1927,7 +1927,7 @@ export default class LibraryPlugin extends Plugin {
 					resolve(answer !== null)
 					if (answer) void this.watchImport(site, true)
 				})()
-			}, { title: tr(`site.${site}.loginTitle`), extract: (url) => signedInAt(site, url), pageProbe: site === 'claudeacademy' ? ACADEMY_SIGNED_IN : site === 'googleedu' ? EXCEED_SIGNED_IN : site === 'bgg' ? BGG_SIGNED_IN : undefined, popupsInPlace: site === 'claudeacademy' }).open()
+			}, { title: tr(`site.${site}.loginTitle`), extract: (url) => signedInAt(site, url), pageProbe: site === 'claudeacademy' ? ACADEMY_SIGNED_IN : site === 'googleedu' ? EXCEED_SIGNED_IN : site === 'openai' ? ACCREDIBLE_SIGNED_IN : site === 'bgg' ? BGG_SIGNED_IN : undefined, popupsInPlace: site === 'claudeacademy' }).open()
 		})
 	}
 
@@ -1950,7 +1950,7 @@ export default class LibraryPlugin extends Plugin {
 		}
 		if (site === 'youtube') return this.youtubeImport(loud)
 		if (site === 'claudeacademy') return this.academyImport(loud)
-		if (site === 'googleedu') return this.googleEduImport(loud)
+		if (site === 'googleedu' || site === 'openai') return this.certificateListImport(site, loud)
 		if (site === 'bgg') return this.bggImport(loud)
 		this.watchImporting = true
 		const name = SITE_NAME[site]
@@ -2024,8 +2024,6 @@ export default class LibraryPlugin extends Plugin {
 	// YouTube: a note per video, Shorts left out, in the Video category made on first use. The first import brings
 	// the last 7 days, later ones every day since the last; a video seen again on a later day counts a rewatch.
 	// Then one older month a day, back to the start of the history, so years of it never land at once.
-	// Google for Education's certificates into Certificates: the public page of each one on the Credentials list,
-	// which the note is made from (and photographed for its picture) without a sign-in
 	// The BoardGameGeek collection into Board games: a game you own, rated, played or wish for; your score in a
 	// note wins over BGG's, plays only grow.
 	private async bggImport(loud: boolean): Promise<void> {
@@ -2097,14 +2095,16 @@ export default class LibraryPlugin extends Plugin {
 		}
 	}
 
-	private async googleEduImport(loud: boolean): Promise<void> {
+	// Google for Education's and OpenAI Academy's certificates into Certificates: the public page of each one on the
+	// account's list, which the note is made from without a sign-in
+	private async certificateListImport(key: 'googleedu' | 'openai', loud: boolean): Promise<void> {
 		this.watchImporting = true
-		const site = SITE_NAME.googleedu
+		const site = SITE_NAME[key]
 		try {
 			if (loud) new Notice(tr('notice.site.importing', { site }))
-			const urls = await exceedCertificates()
+			const urls = await (key === 'openai' ? accredibleCertificates() : exceedCertificates())
 			if (urls === 'signed-out') {
-				this.settings.watchSites.googleedu.connected = false
+				this.settings.watchSites[key].connected = false
 				await this.saveSettings()
 				new Notice(tr('notice.site.signedOut', { site }))
 				return
@@ -2115,25 +2115,26 @@ export default class LibraryPlugin extends Plugin {
 			const known = new Set<string>()
 			for (const file of this.app.vault.getMarkdownFiles()) {
 				const fm = this.app.metadataCache.getFileCache(file)?.frontmatter
-				if (fm && toStr(fm.Source) === CERTIFICATE_SOURCE) known.add(toStr(fm['Source ID']))
+				if (fm && toStr(fm.Source) === CERTIFICATE_SOURCE) known.add(credentialId(toStr(fm['Source ID'])))
 			}
 			let category: ICategory | undefined
 			let created = 0
 			for (const url of urls) {
 				if (this.unloaded) return
-				if (known.has(url)) continue
+				// a pasted link may sit on another subdomain: the certificate's own id tells them apart
+				if (known.has(credentialId(url))) continue
 				try {
 					const meta = await provider.fetch(url, 'certificate')
 					if (!meta) continue
 					category = category ?? await this.categoryFor('certificate')
 					await this.newNote(category, CERTIFICATE_SOURCE, url, toStr(meta.fields.Name) || url, meta)
-					known.add(url)
+					known.add(credentialId(url))
 					created++
 				} catch (e) {
-					console.error('Library: Google for Education import error', url, e)
+					console.error('Library: certificate import error', site, url, e)
 				}
 			}
-			this.settings.watchSites.googleedu.lastImport = Date.now()
+			this.settings.watchSites[key].lastImport = Date.now()
 			await this.saveSettings()
 			if (loud || created > 0) new Notice(tr('notice.site.imported', { site, created, updated: 0 }))
 		} finally {
@@ -4349,6 +4350,7 @@ export default class LibraryPlugin extends Plugin {
 		youtube: ['watchSites.youtube', 'youtubeBackfill'],
 		claudeacademy: ['watchSites.claudeacademy'],
 		googleedu: ['watchSites.googleedu'],
+		openai: ['watchSites.openai'],
 		bgg: ['watchSites.bgg'],
 	}
 
@@ -5700,7 +5702,7 @@ export default class LibraryPlugin extends Plugin {
 		if (this.settings.nintendoTokens) await this.nintendoImport(true)
 		if (this.settings.epicTokens) await this.epicImport(true)
 		if (this.settings.eaTokens) await this.eaImport(true)
-		for (const site of ['imdb', 'netflix', 'youtube', 'claudeacademy', 'googleedu', 'bgg'] as const) if (this.settings.watchSites[site].connected) await this.watchImport(site, true)
+		for (const site of ['imdb', 'netflix', 'youtube', 'claudeacademy', 'googleedu', 'openai', 'bgg'] as const) if (this.settings.watchSites[site].connected) await this.watchImport(site, true)
 		if (walletPairs(this.settings.nftWallets).length > 0) await this.nftImport(true)
 	}
 
@@ -8393,8 +8395,8 @@ export default class LibraryPlugin extends Plugin {
 		if (!this.settings.imdbEcho || typeof this.settings.imdbEcho !== 'object') this.settings.imdbEcho = {}
 		if (!this.settings.netflixEcho || typeof this.settings.netflixEcho !== 'object') this.settings.netflixEcho = {}
 		const sites = (this.settings.watchSites && typeof this.settings.watchSites === 'object' ? this.settings.watchSites : {}) as Partial<ILibrarySettings['watchSites']>
-		this.settings.watchSites = { imdb: { connected: false, lastImport: 0 }, netflix: { connected: false, lastImport: 0 }, youtube: { connected: false, lastImport: 0 }, claudeacademy: { connected: false, lastImport: 0 }, googleedu: { connected: false, lastImport: 0 }, bgg: { connected: false, lastImport: 0 } }
-		for (const site of ['imdb', 'netflix', 'youtube', 'claudeacademy', 'googleedu', 'bgg'] as const) {
+		this.settings.watchSites = { imdb: { connected: false, lastImport: 0 }, netflix: { connected: false, lastImport: 0 }, youtube: { connected: false, lastImport: 0 }, claudeacademy: { connected: false, lastImport: 0 }, googleedu: { connected: false, lastImport: 0 }, openai: { connected: false, lastImport: 0 }, bgg: { connected: false, lastImport: 0 } }
+		for (const site of ['imdb', 'netflix', 'youtube', 'claudeacademy', 'googleedu', 'openai', 'bgg'] as const) {
 			const saved = sites[site]
 			if (saved && typeof saved === 'object') this.settings.watchSites[site] = { connected: saved.connected === true, lastImport: typeof saved.lastImport === 'number' ? saved.lastImport : 0 }
 		}

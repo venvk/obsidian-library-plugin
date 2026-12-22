@@ -2,10 +2,11 @@
 // keeps the session, and a hidden webview on its partition reads the site as
 // the user did. Settings keep the connected flag, last-import time and score echoes.
 import { authPartition } from './session'
+import { ACCREDIBLE } from './providers/certificates'
 
-export type WatchSite = 'imdb' | 'netflix' | 'youtube' | 'claudeacademy' | 'googleedu' | 'bgg'
+export type WatchSite = 'imdb' | 'netflix' | 'youtube' | 'claudeacademy' | 'googleedu' | 'openai' | 'bgg'
 
-export const SITE_NAME: Record<WatchSite, string> = { imdb: 'IMDb', netflix: 'Netflix', youtube: 'YouTube', claudeacademy: 'Claude Academy', googleedu: 'Google for Education', bgg: 'BoardGameGeek' }
+export const SITE_NAME: Record<WatchSite, string> = { imdb: 'IMDb', netflix: 'Netflix', youtube: 'YouTube', claudeacademy: 'Claude Academy', googleedu: 'Google for Education', openai: 'OpenAI Academy', bgg: 'BoardGameGeek' }
 
 export interface ImdbEcho {
 	r: number
@@ -22,8 +23,14 @@ export const SITE_SIGN_IN: Record<WatchSite, string> = {
 	// Exceed LMS, where Google for Education issues its certificates, signs in with Google: the session YouTube's
 	// sign-in left leaves only the account to pick
 	googleedu: 'https://edu.exceedlms.com/authentication/google_authentication',
+	// OpenAI Academy issues through Accredible, whose wallet asks for a sign-in by itself
+	openai: 'https://www.credential.net/profile',
 	bgg: 'https://boardgamegeek.com/login',
 }
+
+// Accredible keeps its session in a cookie its own page reads
+const ACCREDIBLE_TOKEN = "((/(?:^|; )session_token=([^;]+)/.exec(document.cookie) || [])[1] || '')"
+export const ACCREDIBLE_SIGNED_IN = `/(^|\\.)credential\\.net$/.test(location.hostname) && document.readyState === 'complete' && ${ACCREDIBLE_TOKEN} ? 'ok' : ''`
 
 // Exceed LMS comes back through its own callback, which sets the session as it loads: done once a page of
 // the site has loaded with its Log Out link
@@ -51,6 +58,7 @@ export function signedInAt(site: WatchSite, url: string): string | null {
 	if (site === 'youtube') return parsed.hostname === 'www.youtube.com' ? 'ok' : null
 	if (site === 'claudeacademy') return null
 	if (site === 'googleedu') return null
+	if (site === 'openai') return null
 	if (site === 'bgg') return null
 	return parsed.hostname === 'www.netflix.com' && /^\/(browse|[a-z]{2}(-[a-z]{2})?\/browse)(\/|$)/.test(parsed.pathname) ? 'ok' : null
 }
@@ -391,6 +399,31 @@ export async function exceedCertificates(): Promise<string[] | 'signed-out' | nu
 	try {
 		const urls = JSON.parse(answer) as unknown
 		return Array.isArray(urls) ? urls.filter((u): u is string => typeof u === 'string' && /^https:\/\/[a-z0-9-]+\.exceedlms\.com\/student\/award\/[A-Za-z0-9]+$/.test(u)) : null
+	} catch {
+		return null
+	}
+}
+
+// The public pages of the certificates in an Accredible wallet, OpenAI Academy's and any other issuer's. The page
+// asks with its own session, which never leaves it: only the list comes back.
+export async function accredibleCertificates(): Promise<string[] | 'signed-out' | null> {
+	const code = `(async () => {
+		const token = () => ${ACCREDIBLE_TOKEN}
+		for (let i = 0; i < 20 && !token(); i++) await new Promise(r => setTimeout(r, 250))
+		if (!token()) return 'signed-out'
+		const get = path => window.fetch('https://api.accredible.com/v1/credential-net/users/' + path, { headers: { Accept: 'application/json', Authorization: 'Bearer ' + decodeURIComponent(token()) } })
+		const who = await get('whoami?origin=' + encodeURIComponent(location.origin))
+		if (who.status === 401) return 'signed-out'
+		const user = (await who.json()).user
+		const held = await get(encodeURIComponent(user.username || user.id) + '/credentials')
+		if (!held.ok) return ''
+		return JSON.stringify(((await held.json()).user.credentials || []).map(c => c.url || 'https://www.credential.net/' + c.uuid))
+	})().catch(() => '')`
+	const answer = await readPage('https://www.credential.net/profile', code, 60000, "document.readyState === 'complete'")
+	if (answer === 'signed-out') return answer
+	try {
+		const urls = JSON.parse(answer) as unknown
+		return Array.isArray(urls) ? urls.filter((u): u is string => typeof u === 'string' && ACCREDIBLE.test(u)) : null
 	} catch {
 		return null
 	}

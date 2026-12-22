@@ -13,7 +13,7 @@ const SKILLJAR = /^https:\/\/verify\.skilljar\.com\/c\/[a-z0-9]+/i
 // Exceed LMS, where Google for Education (Gemini Academy) and others issue theirs
 const EXCEED = /^https:\/\/[a-z0-9-]+\.exceedlms\.com\/student\/award\/([A-Za-z0-9]+)/i
 // Accredible, where OpenAI Academy and others issue theirs, on a subdomain of each issuer
-const ACCREDIBLE = /^https:\/\/(?:[a-z0-9-]+\.)?credential\.net\/([0-9a-f]{8}-[0-9a-f-]{27}|[a-z0-9]{8})(?:[/?#]|$)/i
+export const ACCREDIBLE = /^https:\/\/(?:[a-z0-9-]+\.)?credential\.net\/([0-9a-f]{8}-[0-9a-f-]{27}|[a-z0-9]{8})(?:[/?#]|$)/i
 const ACADEMY = /^https:\/\/academy\.claude\.com\/verify\/([^/?#]+)/i
 const ACADEMY_VERIFY = 'https://academy.claude.com/api/anthropic.academy_public.api.v1alpha.AcademyPublicService/VerifyCertificate'
 

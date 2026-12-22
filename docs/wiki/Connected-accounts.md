@@ -15,7 +15,7 @@ Connect an account in Settings > Library > Connectors. Your list arrives as note
 | Epic Games | Your library and store links | Nothing | [[Game libraries|Game-libraries]] |
 | EA App | Games you own, playtime from local sessions | Nothing | [[Game libraries|Game-libraries]] |
 | BoardGameGeek | Your collection: owned, rated, wished-for and played games, with your score and number of plays | Nothing | [[Frontmatter reference|Frontmatter-reference]] |
-| Claude Academy, Google for Education | Your badges and certificates | Nothing | [[Certificates]] |
+| Claude Academy, Google for Education, OpenAI Academy | Your badges and certificates | Nothing | [[Certificates]] |
 
 No account needs a key or a developer app of your own.
 
