@@ -15,4 +15,4 @@ Three connectors in Settings > Library > Connectors bring in every badge you hav
 
 - **Claude Academy**: completion badges with their pictures and verification codes. Sign in with your email and the code Claude sends.
 - **Google for Education**: your certificates, such as Gemini Academy, with their pictures and dates. Sign in with Google.
-- **OpenAI Academy**: every certificate in your Accredible wallet, OpenAI Academy's and other issuers'. Sign in to Accredible with the email address they were sent to.
+- **OpenAI Academy**: the certificates on your **My certificates** page. Sign in with your ChatGPT account.

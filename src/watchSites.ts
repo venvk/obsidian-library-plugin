@@ -23,14 +23,13 @@ export const SITE_SIGN_IN: Record<WatchSite, string> = {
 	// Exceed LMS, where Google for Education issues its certificates, signs in with Google: the session YouTube's
 	// sign-in left leaves only the account to pick
 	googleedu: 'https://edu.exceedlms.com/authentication/google_authentication',
-	// OpenAI Academy issues through Accredible, which signs in on its own host and hands the window to credential.net
-	openai: 'https://v2.accounts.accredible.com/login?app=recipient-portal&origin=https%3A%2F%2Fwww.credential.net',
+	// OpenAI Academy signs in with the ChatGPT account and comes back to the page that lists the certificates
+	openai: 'https://academy.openai.com/login?returnTo=%2Fhome%2Fcertificate%2Fmy-certificates',
 	bgg: 'https://boardgamegeek.com/login',
 }
 
-// Accredible keeps its session in a cookie its own page reads
-const ACCREDIBLE_TOKEN = "((/(?:^|; )session_token=([^;]+)/.exec(document.cookie) || [])[1] || '')"
-export const ACCREDIBLE_SIGNED_IN = `/(^|\\.)credential\\.net$/.test(location.hostname) && document.readyState === 'complete' && ${ACCREDIBLE_TOKEN} ? 'ok' : ''`
+// The academy sends a visitor without a session to its login page, so a page under /home means a signed-in one
+export const OPENAI_SIGNED_IN = "location.hostname === 'academy.openai.com' && document.readyState === 'complete' && /^\\/(?:[a-z]{2}(?:-[A-Z]{2})?\\/)?home(?:\\/|$)/.test(location.pathname) ? 'ok' : ''"
 
 // Exceed LMS comes back through its own callback, which sets the session as it loads: done once a page of
 // the site has loaded with its Log Out link
@@ -404,26 +403,24 @@ export async function exceedCertificates(): Promise<string[] | 'signed-out' | nu
 	}
 }
 
-// The public pages of the certificates in an Accredible wallet, OpenAI Academy's and any other issuer's. The page
-// asks with its own session, which never leaves it: only the list comes back.
-export async function accredibleCertificates(): Promise<string[] | 'signed-out' | null> {
+// The public pages of the certificates OpenAI Academy lists under My certificates. Accredible hosts them, and each
+// opens without a sign-in.
+export async function openaiCertificates(): Promise<string[] | 'signed-out' | null> {
 	const code = `(async () => {
-		const token = () => ${ACCREDIBLE_TOKEN}
-		for (let i = 0; i < 20 && !token(); i++) await new Promise(r => setTimeout(r, 250))
-		if (!token()) return 'signed-out'
-		const get = path => window.fetch('https://api.accredible.com/v1/credential-net/users/' + path, { headers: { Accept: 'application/json', Authorization: 'Bearer ' + decodeURIComponent(token()) } })
-		const who = await get('whoami?origin=' + encodeURIComponent(location.origin))
-		if (who.status === 401) return 'signed-out'
-		const user = (await who.json()).user
-		const held = await get(encodeURIComponent(user.username || user.id) + '/credentials')
-		if (!held.ok) return ''
-		return JSON.stringify(((await held.json()).user.credentials || []).map(c => c.url || 'https://www.credential.net/' + c.uuid))
+		const found = () => [...new Set(new XMLSerializer().serializeToString(document).match(/https:\\/\\/(?:[a-z0-9-]+\\.)?credential\\.net\\/[0-9a-z-]{8,36}/gi) || [])]
+		for (let i = 0; i < 60; i++) {
+			if (/\\/login(?:\\/|$)/.test(location.pathname)) return 'signed-out'
+			if (found().length) break
+			await new Promise(r => setTimeout(r, 250))
+		}
+		return JSON.stringify(found())
 	})().catch(() => '')`
-	const answer = await readPage('https://www.credential.net/profile', code, 60000, "document.readyState === 'complete'")
+	const answer = await readPage('https://academy.openai.com/home/certificate/my-certificates', code, 60000, "document.readyState === 'complete'")
 	if (answer === 'signed-out') return answer
 	try {
 		const urls = JSON.parse(answer) as unknown
-		return Array.isArray(urls) ? urls.filter((u): u is string => typeof u === 'string' && ACCREDIBLE.test(u)) : null
+		const held = Array.isArray(urls) ? urls.filter((u): u is string => typeof u === 'string' && ACCREDIBLE.test(u)) : []
+		return held.length ? held : null
 	} catch {
 		return null
 	}
