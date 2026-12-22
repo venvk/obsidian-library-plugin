@@ -297,6 +297,7 @@ export default class LibraryPlugin extends Plugin {
 	categorySyncing = false
 	private isRefreshing = false
 	private settingTab: LibrarySettingTab | null = null
+	private shownCategories = 0
 	private malRefreshing: Promise<string | null> | null = null
 	private psnRefreshing: Promise<string | null> | null = null
 	private epicRefreshing: Promise<string | null> | null = null
@@ -434,6 +435,7 @@ export default class LibraryPlugin extends Plugin {
 		))
 		this.settingTab = new LibrarySettingTab(this.app, this)
 		this.addSettingTab(this.settingTab)
+		this.shownCategories = this.settings.categories.length
 
 		this.registerView(LIBRARY_VIEW_TYPE, (leaf) => new LibraryView(leaf, this))
 		// The header shows a library note's description, so its callout is not shown a second time in reading
@@ -827,6 +829,11 @@ export default class LibraryPlugin extends Plugin {
 		}
 		await this.persistSettings()
 		this.refreshViews()
+		// an import may add a category of its own: Obsidian keeps the tab's rows until told they changed
+		if (this.settings.categories.length !== this.shownCategories) {
+			this.shownCategories = this.settings.categories.length
+			this.settingTab?.refresh()
+		}
 	}
 
 	// data.json changed on disk (another device via sync): reload or this session overwrites it
