@@ -172,9 +172,3 @@ export async function fetchList(token: string, userId: number, type: AniListMedi
 	}
 	return out
 }
-
-// Same value out of a pasted address or a bare token (mobile fallback).
-export function tokenFromInput(text: string): string {
-	const trimmed = text.trim()
-	return tokenFromRedirect(trimmed) ?? trimmed
-}

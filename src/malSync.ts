@@ -261,7 +261,3 @@ export function mangaIds(sourceId: string): { anilist: number | null; mal: numbe
 	if (!Number.isSafeInteger(id) || id <= 0) return null
 	return { anilist: id, mal: null }
 }
-
-export function codeFromInput(input: string): string {
-	return codeFromRedirect(input) ?? input.trim()
-}

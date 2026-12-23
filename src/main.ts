@@ -66,7 +66,7 @@ import { SOUNDCLOUD_FORM, SOUNDCLOUD_POPUP, SOUNDCLOUD_SIGNED_IN, SOUNDCLOUD_SIG
 import { isInventoryApps, isInventoryItems, sortInventory, type InventoryApp, type InventoryItem, type InventoryKey, type InventorySort } from './steamInventory'
 import { earnedAchievements, gameAchievements, playtimeHours, steamAuthUrl, steamIdFromRedirect, steamLanguage, steamSession, type SteamSession } from './steamLibrary'
 import { MAL_CLIENT_ID, anilistIdsFor, anilistMangaIdsFor, animeIds, codeFromRedirect, deleteMalEntry, exchangeCode, fetchMalList, isExpired, makeVerifier, mangaIds, malAuthUrl, malClientPair, malIdsFor, malMangaIdsFor, malStatus, pushMalEntry, refreshTokens, type MalEntry } from './malSync'
-import { deleteKitsuEntry, externalIdsFor, fetchKitsuList, findKitsuEntry, isKitsuExpired, KITSU_SESSION_PROBE, kitsuIdsFor, kitsuPasswordGrant, kitsuRefreshGrant, kitsuStatus, kitsuViewer, pushKitsuEntry, tokensFromKitsuSession, type KitsuEntry, type KitsuTokens } from './kitsuSync'
+import { deleteKitsuEntry, externalIdsFor, fetchKitsuList, findKitsuEntry, isKitsuExpired, KITSU_SESSION_PROBE, kitsuIdsFor, kitsuRefreshGrant, kitsuStatus, kitsuViewer, pushKitsuEntry, tokensFromKitsuSession, type KitsuEntry, type KitsuTokens } from './kitsuSync'
 import { LibraryView, LIBRARY_VIEW_TYPE } from './view'
 import { LibraryBlock } from './libraryBlock'
 import { addLog, addReadRange, logRating, tickLabel, todayIso } from './diary'
@@ -79,7 +79,6 @@ import { refreshTraktTokens, traktChanges, traktData, traktExpired, traktHistory
 import { airingDate, airingLabel, animeSchedules, seriesSchedule, type Airing } from './airing'
 import { cleanPsnName, exchangePsnCode, psnEarnedTrophies, psnExpired, psnLanguage, psnOwnedGames, psnPlayedGames, psnTrophyIdsFor, psnTrophySummary, psnTrophyTitles, refreshPsnTokens, type PsnOwnedGame, type PsnPlayedGame, type PsnTrophy, type PsnTrophySummary, type PsnTrophyTitle } from './psn'
 import { PsnLoginModal, psnSilentCode } from './ui/psnLoginModal'
-import { KitsuLoginModal } from './ui/kitsuLoginModal'
 import { AuthModal } from './ui/authModal'
 import { SIGNER_PROJECT, codeFromRedirect as nintendoCode, exchangeNintendoCode, nintendoAuth, nintendoPlayLog, type NintendoPlayedGame } from './nintendo'
 import { codeFromEpicRedirect, EPIC_AUTH_PROBE, epicAuthUrl, epicExpired, exchangeEpicCode, fetchEpicLibrary, refreshEpicTokens } from './epic'
@@ -4105,6 +4104,10 @@ export default class LibraryPlugin extends Plugin {
 	}
 
 	connectTrakt(): Promise<boolean> {
+		if (!Platform.isDesktopApp) {
+			new Notice(tr('notice.site.desktopOnly', { site: 'Trakt' }))
+			return Promise.resolve(false)
+		}
 		return new Promise<boolean>((resolve) => {
 			new TraktLoginModal(this.app, (tokens) => {
 				void (async () => {
@@ -5352,40 +5355,26 @@ export default class LibraryPlugin extends Plugin {
 		}
 	}
 
-	// Kitsu runs the password grant only (no OAuth apps), so desktop signs in on
-	// the real site inside the auth window and the session is read back from its
-	// storage; mobile keeps the plain form: no webview there.
+	// Kitsu runs the password grant only (no OAuth apps), so you sign in on the real
+	// site inside the auth window and the session is read back from its storage.
 	connectKitsu(): Promise<boolean> {
-		if (Platform.isDesktopApp) {
-			return new Promise<boolean>((resolve) => {
-				new AuthModal(this.app, 'https://kitsu.app/', (answer) => {
-					void (async () => {
-						const tokens = answer ? tokensFromKitsuSession(answer) : null
-						if (!tokens) {
-							if (answer) new Notice(tr('notice.kitsu.connectFailed'))
-							resolve(false)
-							return
-						}
-						resolve(await this.kitsuFinishConnect(tokens))
-					})()
-				}, { title: tr('kitsu.loginTitle'), extract: () => null, pageProbe: KITSU_SESSION_PROBE }).open()
-			})
+		if (!Platform.isDesktopApp) {
+			new Notice(tr('notice.site.desktopOnly', { site: 'Kitsu' }))
+			return Promise.resolve(false)
 		}
-		return new Promise((resolve) => {
-			new KitsuLoginModal(this.app, (username, password) => {
-				void this.kitsuConnect(username, password, resolve)
-			}).open()
+		return new Promise<boolean>((resolve) => {
+			new AuthModal(this.app, 'https://kitsu.app/', (answer) => {
+				void (async () => {
+					const tokens = answer ? tokensFromKitsuSession(answer) : null
+					if (!tokens) {
+						if (answer) new Notice(tr('notice.kitsu.connectFailed'))
+						resolve(false)
+						return
+					}
+					resolve(await this.kitsuFinishConnect(tokens))
+				})()
+			}, { title: tr('kitsu.loginTitle'), extract: () => null, pageProbe: KITSU_SESSION_PROBE }).open()
 		})
-	}
-
-	private async kitsuConnect(username: string, password: string, done: (ok: boolean) => void): Promise<void> {
-		const tokens = await kitsuPasswordGrant(username, password)
-		if (!tokens) {
-			new Notice(tr('notice.kitsu.connectFailed'))
-			done(false)
-			return
-		}
-		done(await this.kitsuFinishConnect(tokens))
 	}
 
 	private async kitsuFinishConnect(tokens: KitsuTokens): Promise<boolean> {
