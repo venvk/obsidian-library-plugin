@@ -1,8 +1,8 @@
 import { App, Modal, Setting } from 'obsidian'
 import { tr } from '../i18n'
-import { steamApproval, steamApproved, type SteamPhoneAccount } from '../steamPhone'
+import { steamApproval, steamApproved, steamCode, steamLogin, type SteamLogin, type SteamPhoneAccount } from '../steamPhone'
 
-// Steam's sign-in on a phone: approved in the Steam app, polled until then. Nothing to copy back.
+// Steam's sign-in on a phone: Steam's account name, password and Steam Guard code, or an approval in the Steam app.
 export class SteamLoginModal extends Modal {
 	private account: SteamPhoneAccount | null = null
 	private closed = false
@@ -14,7 +14,7 @@ export class SteamLoginModal extends Modal {
 
 	onOpen(): void {
 		this.setTitle(tr('steam.loginTitle'))
-		void this.start()
+		this.form()
 	}
 
 	onClose(): void {
@@ -24,7 +24,102 @@ export class SteamLoginModal extends Modal {
 		this.onAccount(this.account)
 	}
 
-	private async start(): Promise<void> {
+	private form(): void {
+		const { contentEl } = this
+		contentEl.empty()
+		const name = this.field(tr('steam.account'), 'username')
+		const secret = this.field(tr('kitsu.password'), 'current-password')
+		secret.type = 'password'
+		contentEl.createEl('p', { cls: 'setting-item-description', text: tr('steam.passwordNote') })
+		this.submit([name, secret], async () => {
+			const password = secret.value
+			if (!name.value.trim() || !password) return ''
+			const login = await steamLogin(name.value.trim(), password)
+			if (this.closed) return ''
+			if (login === 'password') return tr('steam.wrongPassword')
+			if (login === 'busy') return tr('steam.busy')
+			if (!login) return tr('notice.site.failed', { site: 'Steam' })
+			this.guard(login)
+			return ''
+		})
+		new Setting(contentEl).addButton(button => button.setButtonText(tr('steam.useApp')).onClick(() => {
+			contentEl.empty()
+			void this.approve()
+		}))
+	}
+
+	private field(name: string, fill: string): HTMLInputElement {
+		let input!: HTMLInputElement
+		new Setting(this.contentEl).setName(name).addText((text) => {
+			input = text.inputEl
+			input.setAttribute('autocomplete', fill)
+			for (const help of ['autocapitalize', 'autocorrect']) input.setAttribute(help, 'off')
+			input.spellcheck = false
+		})
+		return input
+	}
+
+	// The button, Enter in any field, and the line that says what went wrong.
+	private submit(fields: HTMLInputElement[], work: () => Promise<string>): void {
+		const error = this.contentEl.createEl('p', { cls: 'mod-warning', attr: { role: 'alert' } })
+		new Setting(this.contentEl).addButton((button) => {
+			let busy = false
+			const run = async (): Promise<void> => {
+				if (busy) return
+				busy = true
+				button.setDisabled(true)
+				error.setText('')
+				error.setText(await work())
+				busy = false
+				button.setDisabled(false)
+			}
+			button.setButtonText(tr('settings.connect')).setCta().onClick(() => void run())
+			for (const field of fields) field.addEventListener('keydown', (e) => {
+				if (e.key !== 'Enter') return
+				e.preventDefault()
+				void run()
+			})
+		})
+	}
+
+	private guard(login: SteamLogin): void {
+		const { contentEl } = this
+		contentEl.empty()
+		let over = false
+		const lost = (): void => {
+			over = true
+			this.form()
+			contentEl.createEl('p', { cls: 'mod-warning', text: tr('notice.site.failed', { site: 'Steam' }) })
+		}
+		const poll = async (): Promise<void> => {
+			window.clearTimeout(this.timer)
+			const answer = await steamApproved(login)
+			if (this.closed || over) return
+			// a question asked meanwhile has set its own timer
+			window.clearTimeout(this.timer)
+			if (answer === 'wait') this.timer = window.setTimeout(() => void poll(), login.interval * 1000)
+			else if (answer) {
+				this.account = answer
+				this.close()
+			} else lost()
+		}
+		if (login.guard) contentEl.createEl('p', { text: tr(login.guard === 'email' ? 'steam.guardEmail' : login.guard === 'app' ? 'steam.guardApp' : 'steam.guardConfirm') })
+		if (login.guard === 'email' || login.guard === 'app') {
+			const code = this.field(tr('steam.guard'), 'one-time-code')
+			this.submit([code], async () => {
+				if (!code.value.trim()) return ''
+				const taken = await steamCode(login, code.value.trim().toUpperCase())
+				if (this.closed) return ''
+				if (taken === false) return tr('steam.wrongCode')
+				// already approved, or gone: the next question to Steam tells which
+				await poll()
+				return ''
+			})
+		}
+		void poll()
+	}
+
+	private async approve(): Promise<void> {
 		const { contentEl } = this
 		const approval = await steamApproval()
 		if (this.closed) return
