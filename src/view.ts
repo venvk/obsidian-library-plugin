@@ -1,4 +1,4 @@
-import { App, ItemView, WorkspaceLeaf, TFile, getLanguage, setIcon, setTooltip } from 'obsidian'
+import { App, FrontMatterCache, ItemView, Menu, Platform, WorkspaceLeaf, TFile, getLanguage, setIcon, setTooltip } from 'obsidian'
 import { airingLabel, type Airing } from './airing'
 import type LibraryPlugin from './main'
 import { categoryLabel, ownCreators, sectionOrder, NFT_CATEGORY, isNftCategory } from './categories'
@@ -73,7 +73,8 @@ const TIME_COLORS: Record<string, string> = {
 	series: 'color-mix(in srgb, var(--interactive-accent) 60%, var(--background-primary))',
 	anime: 'color-mix(in srgb, var(--interactive-accent) 30%, var(--background-primary))',
 	game: 'color-mix(in srgb, var(--interactive-accent) 80%, var(--text-normal))',
-	video: 'color-mix(in srgb, #ff0000 70%, var(--background-primary))'
+	video: 'color-mix(in srgb, #ff0000 70%, var(--background-primary))',
+	music: 'color-mix(in srgb, #10b981 80%, var(--background-primary))'
 }
 
 const AUDIOBOOK_POOL = '\u0000audiobooks'
@@ -146,18 +147,40 @@ interface SectionSpec {
 const UP_NEXT_SORT = '@upNext'
 
 // Cards, statistics and the Soon list, shared by the library tab and the note blocks.
+// one collator for every comparison: localeCompare builds its rules anew on each call
+const collator = new Intl.Collator()
+const byName = (a: string, b: string): number => collator.compare(a, b)
+
 export class LibraryRenderer {
 	constructor(private app: App, private plugin: LibraryPlugin) {}
 
+	// Every typed note, in the vault's order. One draw asks for it once per category and again for the statistics:
+	// while `draw` runs they share one walk of the vault.
+	private notes: { file: TFile; fm: FrontMatterCache }[] | null = null
+
+	private typedNotes(): { file: TFile; fm: FrontMatterCache }[] {
+		if (this.notes) return this.notes
+		const notes: { file: TFile; fm: FrontMatterCache }[] = []
+		for (const file of this.app.vault.getMarkdownFiles()) {
+			const fm = this.app.metadataCache.getFileCache(file)?.frontmatter
+			if (fm?.Type && !isTemplateFile(file.path)) notes.push({ file, fm })
+		}
+		return notes
+	}
+
+	sharingNotes(draw: () => void): void {
+		this.notes = this.typedNotes()
+		try {
+			draw()
+		} finally {
+			this.notes = null
+		}
+	}
+
 	collectCards(category: ICategory): CardData[] {
 		let cards: CardData[] = []
-		const seenFiles = new Set<string>()
-		for (const file of this.app.vault.getMarkdownFiles()) {
-			if (seenFiles.has(file.path)) continue
-			seenFiles.add(file.path)
-			if (isTemplateFile(file.path)) continue
-			const fm = this.app.metadataCache.getFileCache(file)?.frontmatter
-			if (!fm || fm.Type !== category.typeValue) continue
+		for (const { file, fm } of this.typedNotes()) {
+			if (fm.Type !== category.typeValue) continue
 			// spam NFTs stay hidden unless the setting shows them, OATs while it hides them
 			const isNft = fm.Source === 'nft' || isNftCategory(category)
 			const isSpam = fm.Spam === true || (isNft && fm.Spam !== false && looksLikeSpam(toStr(fm.Name), toStr(fm.Contract)))
@@ -253,12 +276,11 @@ export class LibraryRenderer {
 		const timeMinutes = new Map<string, number>()
 		let undated = 0
 
-		for (const file of this.app.vault.getMarkdownFiles()) {
-			if (isTemplateFile(file.path)) continue
-			const fm = this.app.metadataCache.getFileCache(file)?.frontmatter
-			if (!fm) continue
+		const byType = new Map<unknown, ICategory>()
+		for (const c of this.plugin.settings.categories) if (!byType.has(c.typeValue)) byType.set(c.typeValue, c)
+		for (const { file, fm } of this.typedNotes()) {
 			// Library notes only: an unrelated note's genre must not become a top one.
-			const cat = this.plugin.settings.categories.find(c => c.typeValue === fm.Type)
+			const cat = byType.get(fm.Type)
 			if (!cat) continue
 
 			const isNft = isCollectible(fm) || cat.typeValue === NFT_CATEGORY || toStr(fm.Source) === 'nft' || isNftCategory(cat)
@@ -1042,6 +1064,8 @@ export class LibraryRenderer {
 
 // Cards drawn at a time: a section draws its first ones, and more as the end of the drawn part nears the screen.
 const CARD_PAGE = 60
+// a folded category shows one row: two screens of it, the rest as it is scrolled
+const FOLDED_PAGE = 20
 
 export class LibraryView extends ItemView {
 	private plugin: LibraryPlugin
@@ -1052,7 +1076,7 @@ export class LibraryView extends ItemView {
 	private renderHeld = 0
 	// Paths shown last render: a note ceasing to be one must still trigger the render that drops it.
 	// each shown note with its properties as drawn: a change to the note's text alone redraws nothing
-	private shown = new Map<string, string>()
+	private shown = new Map<string, FrontMatterCache>()
 
 	private r: LibraryRenderer
 	// how many cards each section had drawn, so a redraw keeps the place in a long one
@@ -1076,6 +1100,23 @@ export class LibraryView extends ItemView {
 		return tr('view.title')
 	}
 
+	private rareActions(): Array<[string, string, () => void]> {
+		const actions: Array<[string, string, () => void]> = [
+			['link', tr('cmd.rebuildLinks'), () => void this.plugin.rebuildGraphLinks()],
+			['files', tr('cmd.findDuplicates'), () => this.plugin.openDuplicates()],
+			['database', tr('cmd.refreshAll'), () => void this.plugin.refreshAll()],
+			['network', tr('cmd.libraryMap'), () => void this.plugin.buildLibraryMap()],
+		]
+		if (Object.keys(this.plugin.settings.nftWallets).length > 0) actions.unshift(['merge', tr('cmd.consolidateNft'), () => void this.plugin.consolidateNftNotes(true)])
+		return actions
+	}
+
+	onPaneMenu(menu: Menu, source: string): void {
+		super.onPaneMenu(menu, source)
+		if (!Platform.isPhone) return
+		for (const [icon, title, run] of this.rareActions()) menu.addItem(item => item.setIcon(icon).setTitle(title).onClick(run))
+	}
+
 	getIcon(): string {
 		return 'library'
 	}
@@ -1085,7 +1126,7 @@ export class LibraryView extends ItemView {
 		this.registerEvent(this.app.metadataCache.on('changed', (file) => {
 			const fm = this.app.metadataCache.getFileCache(file)?.frontmatter
 			const drawn = this.shown.get(file.path)
-			if (drawn !== undefined ? drawn !== JSON.stringify(fm ?? null) : this.isLibraryNote(fm)) this.scheduleRender()
+			if (drawn !== undefined ? JSON.stringify(drawn) !== JSON.stringify(fm ?? null) : this.isLibraryNote(fm)) this.scheduleRender()
 		}))
 		this.registerEvent(this.app.vault.on('delete', (file) => {
 			if (this.shown.has(file.path)) this.scheduleRender()
@@ -1097,17 +1138,13 @@ export class LibraryView extends ItemView {
 			this.contentEl.querySelectorAll('.library-sort-menu.open').forEach(m => m.removeClass('open'))
 		})
 		// in the tab's header, right to left: each new action goes in front
-		if (Object.keys(this.plugin.settings.nftWallets).length > 0) this.addAction('merge', tr('cmd.consolidateNft'), () => void this.plugin.consolidateNftNotes(true))
-		this.addAction('link', tr('cmd.rebuildLinks'), () => void this.plugin.rebuildGraphLinks())
-		this.addAction('files', tr('cmd.findDuplicates'), () => this.plugin.openDuplicates())
-		this.addAction('database', tr('cmd.refreshAll'), () => void this.plugin.refreshAll())
+		// a phone has room for five: the rest wait in the tab's own menu (onPaneMenu)
+		if (!Platform.isPhone) for (const [icon, title, run] of this.rareActions()) this.addAction(icon, title, run)
 		this.addAction('settings', tr('cmd.openSettings'), () => {
 			const setting = (this.app as unknown as { setting: { open(): void; openTabById(id: string): void } }).setting
 			setting.open()
 			setting.openTabById(this.plugin.manifest.id)
 		})
-		// the map has its own command; this is the same thing one press away
-		this.addAction('network', tr('cmd.libraryMap'), () => void this.plugin.buildLibraryMap())
 		// one press, every platform: forces what would otherwise wait for the daily timers
 		this.addAction('refresh-cw', tr('cmd.updateAll'), () => void this.plugin.updateAll())
 		this.addAction('search', tr('cmd.searchLibrary'), () => this.plugin.openLibrarySearch())
@@ -1162,6 +1199,10 @@ export class LibraryView extends ItemView {
 	}
 
 	render(): void {
+		this.r.sharingNotes(() => this.draw())
+	}
+
+	private draw(): void {
 		const started = performance.now()
 		window.setTimeout(() => { this.renderMs = performance.now() - started }, 0)
 		this.renderHeld = 0
@@ -1183,7 +1224,7 @@ export class LibraryView extends ItemView {
 		}))
 		this.shown.clear()
 		for (const { cards } of sections) {
-			for (const card of cards) this.shown.set(card.file.path, JSON.stringify(card.fm))
+			for (const card of cards) this.shown.set(card.file.path, card.fm)
 		}
 
 		if (sections.length === 0) {
@@ -1297,7 +1338,7 @@ export class LibraryView extends ItemView {
 			for (const card of filters.all) {
 				for (const value of facetValues(card, facet)) counts.set(value, (counts.get(value) ?? 0) + 1)
 			}
-			const values = [...counts.keys()].sort((a, b) => facet === 'year' ? Number(b) - Number(a) : a.localeCompare(b))
+			const values = [...counts.keys()].sort((a, b) => facet === 'year' ? Number(b) - Number(a) : byName(a, b))
 			return { facet, label, counts, values, chosen: filters.chosen[facet] ?? '' }
 		// a book's format shows from its first value: the other formats are not marked yet
 		}).filter(group => group.counts.size >= (group.facet === 'format' ? 1 : 2) || group.chosen)
@@ -1499,11 +1540,11 @@ export class LibraryView extends ItemView {
 			const sorted = [...cards].sort((a, b) => {
 				let cmp = 0
 				switch (currentSort) {
-					case 'name': cmp = a.name.localeCompare(b.name); break
+					case 'name': cmp = byName(a.name, b.name); break
 					case 'year': cmp = a.year - b.year || parseDate(a.fm.Released) - parseDate(b.fm.Released); break
 					case 'rating': cmp = a.rating - b.rating; break
 					case 'date': {
-						if (!a.date && !b.date) return a.name.localeCompare(b.name)
+						if (!a.date && !b.date) return byName(a.name, b.name)
 						if (!a.date) return 1
 						if (!b.date) return -1
 						cmp = a.date - b.date
@@ -1511,17 +1552,17 @@ export class LibraryView extends ItemView {
 					}
 					case 'modified': cmp = a.file.stat.mtime - b.file.stat.mtime; break
 					case 'played': cmp = parseDate(a.fm['Last Played']) - parseDate(b.fm['Last Played']); break
-					case 'progress': cmp = progressOf(a) - progressOf(b) || a.name.localeCompare(b.name); break
-					case 'chain': cmp = toStrArray(a.fm.Platforms).join().localeCompare(toStrArray(b.fm.Platforms).join()) || a.name.localeCompare(b.name); break
+					case 'progress': cmp = progressOf(a) - progressOf(b) || byName(a.name, b.name); break
+					case 'chain': cmp = byName(toStrArray(a.fm.Platforms).join(), toStrArray(b.fm.Platforms).join()) || byName(a.name, b.name); break
 					case 'favorite':
 						cmp = Number(a.fm.Favorite === true) - Number(b.fm.Favorite === true)
-						if (cmp === 0) return a.name.localeCompare(b.name)
+						if (cmp === 0) return byName(a.name, b.name)
 						break
 					case 'minted': {
 						const mintA = a.date || getNftMintTimestamp(a.fm)
 						const mintB = b.date || getNftMintTimestamp(b.fm)
 						if (!mintA && !mintB) {
-							return a.name.localeCompare(b.name)
+							return byName(a.name, b.name)
 						} else if (!mintA) {
 							return 1
 						} else if (!mintB) {
@@ -1529,14 +1570,14 @@ export class LibraryView extends ItemView {
 						} else {
 							cmp = mintA - mintB
 							if (cmp === 0) cmp = a.date - b.date
-							if (cmp === 0) cmp = a.name.localeCompare(b.name)
+							if (cmp === 0) cmp = byName(a.name, b.name)
 						}
 						break
 					}
 					case 'unstarted':
 						cmp = Number(notStarted(b.fm, b.kind)) - Number(notStarted(a.fm, a.kind))
 						// Named order within each half, whichever way the halves go.
-						if (cmp === 0) return a.name.localeCompare(b.name)
+						if (cmp === 0) return byName(a.name, b.name)
 						break
 				}
 				return sortAsc ? cmp : -cmp
@@ -1555,7 +1596,7 @@ export class LibraryView extends ItemView {
 				}
 				this.drawn.set(spec.sortId, at)
 			}
-			draw(Math.max(CARD_PAGE, this.drawn.get(spec.sortId) ?? 0))
+			draw(Math.max(spec.collapsed ? FOLDED_PAGE : CARD_PAGE, this.drawn.get(spec.sortId) ?? 0))
 			if (at >= sorted.length) return
 			const end = grid.createDiv({ cls: 'library-grid-more' })
 			this.more.set(end, () => {

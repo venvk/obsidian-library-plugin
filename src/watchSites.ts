@@ -2,10 +2,11 @@
 // keeps the session, and a hidden webview on its partition reads the site as
 // the user did. Settings keep the connected flag, last-import time and score echoes.
 import { authPartition } from './session'
+import { ACCREDIBLE } from './providers/certificates'
 
-export type WatchSite = 'imdb' | 'netflix' | 'youtube' | 'claudeacademy' | 'googleedu' | 'bgg'
+export type WatchSite = 'imdb' | 'netflix' | 'youtube' | 'claudeacademy' | 'googleedu' | 'openai' | 'bgg'
 
-export const SITE_NAME: Record<WatchSite, string> = { imdb: 'IMDb', netflix: 'Netflix', youtube: 'YouTube', claudeacademy: 'Claude Academy', googleedu: 'Google for Education', bgg: 'BoardGameGeek' }
+export const SITE_NAME: Record<WatchSite, string> = { imdb: 'IMDb', netflix: 'Netflix', youtube: 'YouTube', claudeacademy: 'Claude Academy', googleedu: 'Google for Education', openai: 'OpenAI Academy', bgg: 'BoardGameGeek' }
 
 export interface ImdbEcho {
 	r: number
@@ -22,8 +23,13 @@ export const SITE_SIGN_IN: Record<WatchSite, string> = {
 	// Exceed LMS, where Google for Education issues its certificates, signs in with Google: the session YouTube's
 	// sign-in left leaves only the account to pick
 	googleedu: 'https://edu.exceedlms.com/authentication/google_authentication',
+	// OpenAI Academy signs in with the ChatGPT account and comes back to the page that lists the certificates
+	openai: 'https://academy.openai.com/login?returnTo=%2Fhome%2Fcertificate%2Fmy-certificates',
 	bgg: 'https://boardgamegeek.com/login',
 }
+
+// The academy sends a visitor without a session to its login page, so a page under /home means a signed-in one
+export const OPENAI_SIGNED_IN = "location.hostname === 'academy.openai.com' && document.readyState === 'complete' && /^\\/(?:[a-z]{2}(?:-[A-Z]{2})?\\/)?home(?:\\/|$)/.test(location.pathname) ? 'ok' : ''"
 
 // Exceed LMS comes back through its own callback, which sets the session as it loads: done once a page of
 // the site has loaded with its Log Out link
@@ -51,6 +57,7 @@ export function signedInAt(site: WatchSite, url: string): string | null {
 	if (site === 'youtube') return parsed.hostname === 'www.youtube.com' ? 'ok' : null
 	if (site === 'claudeacademy') return null
 	if (site === 'googleedu') return null
+	if (site === 'openai') return null
 	if (site === 'bgg') return null
 	return parsed.hostname === 'www.netflix.com' && /^\/(browse|[a-z]{2}(-[a-z]{2})?\/browse)(\/|$)/.test(parsed.pathname) ? 'ok' : null
 }
@@ -391,6 +398,29 @@ export async function exceedCertificates(): Promise<string[] | 'signed-out' | nu
 	try {
 		const urls = JSON.parse(answer) as unknown
 		return Array.isArray(urls) ? urls.filter((u): u is string => typeof u === 'string' && /^https:\/\/[a-z0-9-]+\.exceedlms\.com\/student\/award\/[A-Za-z0-9]+$/.test(u)) : null
+	} catch {
+		return null
+	}
+}
+
+// The public pages of the certificates OpenAI Academy lists under My certificates. Accredible hosts them, and each
+// opens without a sign-in.
+export async function openaiCertificates(): Promise<string[] | 'signed-out' | null> {
+	const code = `(async () => {
+		const found = () => [...new Set(new XMLSerializer().serializeToString(document).match(/https:\\/\\/(?:[a-z0-9-]+\\.)?credential\\.net\\/[0-9a-z-]{8,36}/gi) || [])]
+		for (let i = 0; i < 60; i++) {
+			if (/\\/login(?:\\/|$)/.test(location.pathname)) return 'signed-out'
+			if (found().length) break
+			await new Promise(r => setTimeout(r, 250))
+		}
+		return JSON.stringify(found())
+	})().catch(() => '')`
+	const answer = await readPage('https://academy.openai.com/home/certificate/my-certificates', code, 60000, "document.readyState === 'complete'")
+	if (answer === 'signed-out') return answer
+	try {
+		const urls = JSON.parse(answer) as unknown
+		const held = Array.isArray(urls) ? urls.filter((u): u is string => typeof u === 'string' && ACCREDIBLE.test(u)) : []
+		return held.length ? held : null
 	} catch {
 		return null
 	}

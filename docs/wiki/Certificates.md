@@ -3,6 +3,7 @@ The Certificates category keeps your certificates and badges. Paste the link to 
 These links work:
 
 - Credly badges;
+- OpenAI Academy certificates, and any other on Accredible (`credential.net`);
 - Claude Academy badges;
 - Anthropic Academy certificates (Skilljar);
 - Google for Education certificates, and other awards on Exceed LMS;
@@ -10,7 +11,8 @@ These links work:
 
 ## Import them all
 
-Two connectors in Settings > Library > Connectors bring in every badge you have, on desktop:
+Three connectors in Settings > Library > Connectors bring in every badge you have, on desktop:
 
 - **Claude Academy**: completion badges with their pictures and verification codes. Sign in with your email and the code Claude sends.
 - **Google for Education**: your certificates, such as Gemini Academy, with their pictures and dates. Sign in with Google.
+- **OpenAI Academy**: the certificates on your **My certificates** page. Sign in with your ChatGPT account.

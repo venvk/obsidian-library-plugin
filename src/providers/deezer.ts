@@ -1,4 +1,5 @@
 import { requestUrl } from 'obsidian'
+import { SOUNDCLOUD_SOURCE, soundcloudFetch } from '../soundcloud'
 import type { ContentProvider, ContentType, NormalizedMetadata, SearchResult } from './types'
 
 interface DeezerArtist {
@@ -71,8 +72,14 @@ export class DeezerProvider implements ContentProvider {
 		}
 	}
 
+	// a SoundCloud like came with everything the site knows: only the update button asks about it again
+	refreshable(sourceId: string): boolean {
+		return !sourceId.startsWith(`${SOUNDCLOUD_SOURCE}:`)
+	}
+
 	async fetch(sourceId: string): Promise<NormalizedMetadata | null> {
 		try {
+			if (!this.refreshable(sourceId)) return await soundcloudFetch(sourceId)
 			const resp = await requestUrl({ url: `${DeezerProvider.ALBUM}${encodeURIComponent(sourceId)}`, throw: false })
 			if (resp.status !== 200) return null
 			const album = resp.json as DeezerAlbumFull | null

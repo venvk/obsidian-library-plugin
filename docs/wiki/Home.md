@@ -11,7 +11,7 @@ The [README](https://github.com/venvk/obsidian-library-plugin#readme) is the sho
   - [[IMDb and Netflix|IMDb-and-Netflix]]: ratings, watchlist, viewing history.
   - [[YouTube]]: watch history, time spent, likes, and subscriptions.
   - [[Trakt]]: watch history, ratings, and watchlist, both ways.
-  - [[Game libraries|Game-libraries]]: PlayStation, Steam, Nintendo Switch, Epic Games, and EA App, with playtime, trophies, and achievements.
+  - [[Game libraries|Game-libraries]]: PlayStation, Steam, Nintendo Switch, Epic Games, and EA App, with playtime, trophies, achievements, and the Steam inventory.
 - [[Certificates]]: badges and certificates from a link or a connector.
 - [[NFT]]: what your wallets hold, on 33 networks, with no key.
 

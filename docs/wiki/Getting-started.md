@@ -1,6 +1,6 @@
 ## Install
 
-In Obsidian, open Settings > Community plugins > Browse, search for Library, then install and enable it. Library needs Obsidian 1.8.7 or later and works on desktop and mobile. Some accounts connect only on desktop; see [[Connected accounts|Connected-accounts]].
+In Obsidian, open Settings > Community plugins > Browse, search for Library, then install and enable it. Library needs Obsidian 1.8.7 or later and works on desktop and mobile. Accounts connect on desktop; see [[Connected accounts|Connected-accounts]].
 
 To install by hand, download `main.js`, `manifest.json`, and `styles.css` from the [latest release](https://github.com/venvk/obsidian-library-plugin/releases/latest), put them in `.obsidian/plugins/library/` inside your vault, and enable Library in Settings > Community plugins.
 
@@ -35,7 +35,7 @@ Settings > Library > Categories lists your categories:
   - Type value: the `Type` its notes carry. Change it if your notes already use another word.
   - Folder: where new notes of the category go. Left empty, notes go to the vault root.
   - Template: a note that new notes of the category start from; see [[Templates and skipped properties|Templates-and-skipped-properties]].
-- Drag a category by its handle to change the order of the sections. On mobile, use the arrows.
+- Drag a category by its handle to change the order of the sections. On mobile, hold the row and drag it.
 - The trash icon removes the category from the Library tab. Its notes stay in your vault.
 
 A second category of the same kind gets a number, such as `Movies 2` with Type value `Movie 2`, so the two stay apart in sorting, filters, and statistics.

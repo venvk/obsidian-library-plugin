@@ -176,6 +176,7 @@ These can't be skipped. See [[Connected accounts|Connected-accounts]] for what e
 | Comics | `comics` | A Wikidata item, `manga:` and an AniList id, `bgm:` and a Bangumi id, or a Comic Vine id |
 | Anime | `anilist` | The AniList id, `mal:` and the MyAnimeList id, or `bgm:` and the Bangumi id |
 | Music | `deezer` | The Deezer album id |
+| Music from SoundCloud | `soundcloud` | `soundcloud:tracks:` or `soundcloud:playlists:` and the id |
 | Video | `youtube` | The YouTube video id, such as `dQw4w9WgXcQ` |
 
 Notes from older versions can have another `Source`, such as `rawg` or `steam`. They still refresh, because Library tells sources apart by the shape of `Source ID`.

@@ -6,7 +6,7 @@ Your library is plain notes in your vault and opens offline. There is no telemet
 - When you open a library note, at most once in 5 minutes per note.
 - While a Library tab is open: imports from connected accounts (once a day per service, on desktop), air dates, missing covers, and new details for existing notes. With no Library tab open, nothing runs in the background.
 
-Each API key is sent only to its own service. Sign-ins happen on the service's own page, so Library only stores the token; Kitsu on mobile is the exception and gets your password directly.
+Each API key is sent only to its own service. Sign-ins happen on the service's own page, so Library only stores the token.
 
 Nintendo accepts requests only from its own app, so they pass through a third-party signing service, [nxapi-znca-api](https://github.com/samuelthomas2774/nxapi-znca-api). Library asks before you sign in.
 
@@ -24,6 +24,7 @@ Nintendo accepts requests only from its own app, so they pass through a third-pa
 | `api.tcgdex.net`, `assets.tcgdex.net`, `api.scryfall.com`, `cards.scryfall.io`, `db.ygoprodeck.com`, `images.ygoprodeck.com` | Collection: Pokémon, Magic and Yu-Gi-Oh! cards, their sets and prices, no key | Card name, set |
 | `api.numista.com`, `en.numista.com` | Collection: coins, banknotes and tokens, with your Numista key | Search text, Numista ID, key |
 | `www.credly.com`, `images.credly.com` | Certificates: a Credly badge's Open Badges record and picture | The badge's ID |
+| `api.accredible.com` | Certificates: an OpenAI Academy or other Accredible (`credential.net`) certificate's public record and picture; the OpenAI Academy connector reads your My certificates page with your own session (`academy.openai.com`) | The certificate's ID; your OpenAI Academy session |
 | `academy.claude.com`, `claude.ai` | Certificates: a Claude Academy badge checked by its code; the Claude Academy connector signs in on the academy's page and reads your badges in a hidden window | The badge's code; sign-in |
 | `edu.exceedlms.com` and other `*.exceedlms.com` | Certificates: a Google for Education (Gemini Academy) or other Exceed LMS award page, read and photographed for its picture; the Google for Education connector signs in with Google and reads your Credentials list in a hidden window | The award's link; sign-in |
 | `verify.skilljar.com`, `cc.sj-cdn.net` | Certificates: an Anthropic Academy certificate's page and picture | The certificate's link |
@@ -32,7 +33,7 @@ Nintendo accepts requests only from its own app, so they pass through a third-pa
 | `www.googleapis.com`, `books.google.com` | Book search with a key, covers | Title, key |
 | `api.rawg.io`, `media.rawg.io` | Games, with a key | Title or id, genre, key |
 | `api.geekdo.com`, `boardgamegeek.com`, `cf.geekdo-images.com` | Board games, BoardGameGeek import | BGG id; sign-in and collection on import |
-| `store.steampowered.com`, `steamcommunity.com`, `api.steampowered.com`, `cdn.cloudflare.steamstatic.com`, `video.akamai.steamstatic.com`, `shared.akamai.steamstatic.com`, `shared.fastly.steamstatic.com` | Games, trailers, Steam import, achievements | Title or app id; sign-in, library and achievements on import |
+| `store.steampowered.com`, `steamcommunity.com`, `api.steampowered.com`, `cdn.cloudflare.steamstatic.com`, `video.akamai.steamstatic.com`, `shared.akamai.steamstatic.com`, `shared.fastly.steamstatic.com`, `community.fastly.steamstatic.com` | Games, trailers, Steam import, achievements, inventory | Title or app id; sign-in, library and achievements on import |
 | `api.graphql.imdb.com` | The current IMDb score of every film and series, no key | IMDb ID |
 | `www.imdb.com`, `api.graphql.imdb.com` | IMDb connector | Sign-in; ratings and watchlist are read, scores and new titles are sent, removals of deleted notes |
 | `www.netflix.com` | Netflix connector | Sign-in; viewing activity and thumbs are read, scores are sent as thumbs; unticked or deleted titles are hidden from the history, unstarted series go to My List |
@@ -51,6 +52,7 @@ Nintendo accepts requests only from its own app, so they pass through a third-pa
 | `api.trakt.tv`, `auth.trakt.tv` | Trakt connector | Sign-in code; history, ratings and watchlist are read, scores, watched and unwatched episodes, watchlist titles and removals of deleted notes are sent |
 | `id.twitch.tv`, `api.igdb.com` | Game trailers, with Twitch keys | Twitch id and secret, game |
 | `api.deezer.com`, `cdn-images.dzcdn.net` | Music search, covers, tracks, similar albums | Album or artist |
+| `soundcloud.com`, `secure.soundcloud.com`, `api-v2.soundcloud.com`, `i1.sndcdn.com` | SoundCloud likes and covers | Your account's id, album or track id; sign-in on SoundCloud's own page |
 | `graphql.anilist.co`, `anilist.co`, `s4.anilist.co`, streaming services' image hosts | Anime, manga, air dates, sync | Title or ids; token, progress, status, score |
 | `myanimelist.net`, `api.myanimelist.net`, `api-cdn.myanimelist.net` | Anime and manga search, sign-in, import, sync | Search text; token, progress, status, score |
 | `api.bgm.tv`, `bgm.tv`, `lain.bgm.tv` | Anime, manga and games from Bangumi, for a Chinese or Japanese search or interface | Search text or id |

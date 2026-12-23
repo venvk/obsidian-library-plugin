@@ -45,12 +45,6 @@ export function tokenFromRedirect(url: string): string | null {
 	}
 }
 
-// Same value out of a pasted address or a bare token (mobile fallback).
-export function tokenFromInput(text: string): string {
-	const trimmed = text.trim()
-	return tokenFromRedirect(trimmed) ?? trimmed
-}
-
 // AniList stores the score in the account's format: 10, 100, 5 or 3 points.
 export function toTenPoint(score: number, format: string): number {
 	if (!(score > 0)) return 0

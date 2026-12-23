@@ -2,20 +2,21 @@ Connect an account in Settings > Library > Connectors. Your list arrives as note
 
 | Service | Comes in | Goes back | Details |
 | --- | --- | --- | --- |
-| AniList | Anime and manga lists, with progress and scores | Progress, status, and score, with the Push command | [[Anime and manga sync|Anime-sync]] |
-| MyAnimeList | Anime and manga lists, with progress and scores | Progress, status, and score, when you save a note | [[Anime and manga sync|Anime-sync]] |
-| Kitsu | Anime list, with progress and ratings | Progress, status, and rating, when you save a note | [[Anime and manga sync|Anime-sync]] |
-| IMDb | Ratings, episode ratings, and watchlist | Your scores, episode scores, and titles you haven't started, to the watchlist | [[IMDb and Netflix|IMDb-and-Netflix]] |
-| Netflix | Viewing history and thumbs | Your score, as a thumb | [[IMDb and Netflix|IMDb-and-Netflix]] |
-| YouTube | Watch history, with the share of each video you watched, your likes, and your subscriptions | Likes, dislikes, and subscriptions, when you press them in a note | [[YouTube]] |
-| Trakt | Watch history, ratings, episode ratings, and watchlist | Your scores, ticked episodes, finished movies, and titles you haven't started, to the watchlist | [[Trakt]] |
-| PlayStation | Games you played, playtime, last played, trophies | Nothing | [[Game libraries|Game-libraries]] |
-| Steam | Your library, playtime, last played, achievements | Nothing | [[Game libraries|Game-libraries]] |
-| Nintendo Switch | Games you played and playtime | Nothing | [[Game libraries|Game-libraries]] |
-| Epic Games | Your library and store links | Nothing | [[Game libraries|Game-libraries]] |
-| EA App | Games you own, playtime from local sessions | Nothing | [[Game libraries|Game-libraries]] |
-| BoardGameGeek | Your collection: owned, rated, wished-for and played games, with your score and number of plays | Nothing | [[Frontmatter reference|Frontmatter-reference]] |
-| Claude Academy, Google for Education | Your badges and certificates | Nothing | [[Certificates]] |
+| <img src="https://raw.githubusercontent.com/venvk/obsidian-library-plugin/main/assets/connectors/anilist.svg" width="18" height="18" alt=""> AniList | Anime and manga lists, with progress and scores | Progress, status, and score, with the Push command | [[Anime and manga sync|Anime-sync]] |
+| <img src="https://raw.githubusercontent.com/venvk/obsidian-library-plugin/main/assets/connectors/myanimelist.svg" width="18" height="18" alt=""> MyAnimeList | Anime and manga lists, with progress and scores | Progress, status, and score, when you save a note | [[Anime and manga sync|Anime-sync]] |
+| <img src="https://raw.githubusercontent.com/venvk/obsidian-library-plugin/main/assets/connectors/kitsu.svg" width="18" height="18" alt=""> Kitsu | Anime list, with progress and ratings | Progress, status, and rating, when you save a note | [[Anime and manga sync|Anime-sync]] |
+| <img src="https://raw.githubusercontent.com/venvk/obsidian-library-plugin/main/assets/connectors/imdb.svg" width="18" height="18" alt=""> IMDb | Ratings, episode ratings, and watchlist | Your scores, episode scores, and titles you haven't started, to the watchlist | [[IMDb and Netflix|IMDb-and-Netflix]] |
+| <img src="https://raw.githubusercontent.com/venvk/obsidian-library-plugin/main/assets/connectors/netflix.svg" width="18" height="18" alt=""> Netflix | Viewing history and thumbs | Your score, as a thumb | [[IMDb and Netflix|IMDb-and-Netflix]] |
+| <img src="https://raw.githubusercontent.com/venvk/obsidian-library-plugin/main/assets/connectors/youtube.svg" width="18" height="18" alt=""> YouTube | Watch history, with the share of each video you watched, your likes, and your subscriptions | Likes, dislikes, and subscriptions, when you press them in a note | [[YouTube]] |
+| <img src="https://raw.githubusercontent.com/venvk/obsidian-library-plugin/main/assets/connectors/trakt.svg" width="18" height="18" alt=""> Trakt | Watch history, ratings, episode ratings, and watchlist | Your scores, ticked episodes, finished movies, and titles you haven't started, to the watchlist | [[Trakt]] |
+| <img src="https://raw.githubusercontent.com/venvk/obsidian-library-plugin/main/assets/connectors/playstation.svg" width="18" height="18" alt=""> PlayStation | Games you played, playtime, last played, trophies | Nothing | [[Game libraries|Game-libraries]] |
+| <img src="https://raw.githubusercontent.com/venvk/obsidian-library-plugin/main/assets/connectors/steam.svg" width="18" height="18" alt=""> Steam | Your library, playtime, last played, achievements | Nothing | [[Game libraries|Game-libraries]] |
+| <img src="https://raw.githubusercontent.com/venvk/obsidian-library-plugin/main/assets/connectors/nintendo.svg" width="18" height="18" alt=""> Nintendo Switch | Games you played and playtime | Nothing | [[Game libraries|Game-libraries]] |
+| <img src="https://raw.githubusercontent.com/venvk/obsidian-library-plugin/main/assets/connectors/epic.svg" width="18" height="18" alt=""> Epic Games | Your library and store links | Nothing | [[Game libraries|Game-libraries]] |
+| <img src="https://raw.githubusercontent.com/venvk/obsidian-library-plugin/main/assets/connectors/ea.svg" width="18" height="18" alt=""> EA App | Games you own, playtime from local sessions | Nothing | [[Game libraries|Game-libraries]] |
+| <img src="https://raw.githubusercontent.com/venvk/obsidian-library-plugin/main/assets/connectors/boardgamegeek.svg" width="18" height="18" alt=""> BoardGameGeek | Your collection: owned, rated, wished-for and played games, with your score and number of plays | Nothing | [[Frontmatter reference|Frontmatter-reference]] |
+| <img src="https://raw.githubusercontent.com/venvk/obsidian-library-plugin/main/assets/connectors/soundcloud.svg" width="18" height="18" alt=""> SoundCloud | Albums, playlists and tracks you liked; a track on a liked album gets no note of its own. They arrive complete, without progress | Nothing | The likes are public, so once connected on desktop you can also run the import by hand on mobile. |
+| <img src="https://raw.githubusercontent.com/venvk/obsidian-library-plugin/main/assets/connectors/claude.svg" width="18" height="18" alt=""> Claude Academy, <img src="https://raw.githubusercontent.com/venvk/obsidian-library-plugin/main/assets/connectors/google.svg" width="18" height="18" alt=""> Google for Education, <img src="https://raw.githubusercontent.com/venvk/obsidian-library-plugin/main/assets/connectors/openai.svg" width="18" height="18" alt=""> OpenAI Academy | Your badges and certificates | Nothing | [[Certificates]] |
 
 No account needs a key or a developer app of your own.
 
@@ -23,9 +24,7 @@ No account needs a key or a developer app of your own.
 
 Press Connect next to the service. On desktop, a sign-in window opens inside Obsidian with the service's own page; sign in there as you would in a browser. The window closes by itself once you are in, and the first import starts right away.
 
-- On mobile, AniList and MyAnimeList open your browser and ask you to paste back the address it lands on, and Kitsu asks for your email or username and password. Kitsu gets them directly; Library keeps only the sign-in token Kitsu returns.
-- Trakt shows a code to enter on trakt.tv, so it connects on mobile too.
-- IMDb, Netflix, YouTube, PlayStation, Steam, Nintendo, Epic Games, EA App, and BoardGameGeek connect only in Obsidian on desktop, and their imports run there.
+- Sign in to every service in Obsidian on desktop. On mobile, a service you have not connected says so instead of showing Connect. The daily imports run on desktop, and the notes they add reach your phone when your vault syncs.
 - Nintendo asks first, because its requests pass through a third-party signing service; see [[Game libraries|Game-libraries#nintendo-switch]].
 
 ## When it syncs
@@ -54,7 +53,7 @@ Removing takes away the entry, its score, its progress, and its history. Netflix
 
 - Tokens, and the Steam account id, are in the plugin's settings file, `.obsidian/plugins/library/data.json` in your vault. If you sync or share your `.obsidian` folder, they go with it.
 - The sign-in window keeps its own session, cookies included, in Obsidian's storage on that computer, outside your vault. IMDb, Netflix, YouTube, and Steam are read through that session, PlayStation renews its sign-in through it, and the next Connect may skip the sign-in form.
-- Your password is never stored. Only Kitsu's mobile form handles one, and it goes straight to Kitsu.
+- Library never asks for your password and never stores it.
 
 ## Disconnect
 

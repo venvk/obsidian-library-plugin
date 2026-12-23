@@ -1,5 +1,6 @@
 import {
 	Plugin,
+	Menu,
 	TFile,
 	MarkdownView,
 	Notice,
@@ -30,7 +31,7 @@ import { GameTrailerFinder } from './providers/gameTrailer'
 import { DeezerProvider } from './providers/deezer'
 import { BGG_PREFIX, BoardGameProvider } from './providers/boardgames'
 import { COLLECTIBLE_SOURCE, CollectibleProvider, setCards, type SetCard } from './providers/collectibles'
-import { CERTIFICATE_SOURCE, CertificateProvider, drawnCertificate } from './providers/certificates'
+import { CERTIFICATE_SOURCE, CertificateProvider, credentialId, drawnCertificate } from './providers/certificates'
 import { MissingModal } from './ui/missingModal'
 import { BangumiProvider } from './providers/bangumi'
 import { AnimeProvider } from './providers/anime'
@@ -59,10 +60,13 @@ import { ShareModal, shareTargetFromFile } from './ui/shareModal'
 import { CoverModal } from './ui/coverModal'
 import { ANILIST_CLIENT_ID, aniListViewer, anilistAuthUrl, deleteEntry, fetchList, listStatus, pushEntry, toTenPoint, tokenFromRedirect, type AniListEntry } from './anilistSync'
 import { recommendationsFor, type Recommendation } from './recommendations'
-import { SITE_NAME, SITE_SIGN_IN, ACADEMY_SIGNED_IN, BGG_SIGNED_IN, EXCEED_SIGNED_IN, bggCollection, academyBadge, academyBadges, certificatePicture, exceedCertificates, imdbHistory, netflixHistory, netflixRate, thumbOf, type NetflixEpisode, imdbRate, imdbRatingDelete, imdbSeason, imdbWatchlistAdd, imdbWatchlistRemove, netflixAddToList, netflixHideEpisodes, netflixHideViewing, seasonIndex, signedInAt, type EpisodeRating, type ImdbEcho, type WatchSite, type WatchedTitle } from './watchSites'
+import { SITE_NAME, SITE_SIGN_IN, ACADEMY_SIGNED_IN, OPENAI_SIGNED_IN, BGG_SIGNED_IN, EXCEED_SIGNED_IN, bggCollection, academyBadge, academyBadges, openaiCertificates, certificatePicture, exceedCertificates, imdbHistory, netflixHistory, netflixRate, thumbOf, type NetflixEpisode, imdbRate, imdbRatingDelete, imdbSeason, imdbWatchlistAdd, imdbWatchlistRemove, netflixAddToList, netflixHideEpisodes, netflixHideViewing, seasonIndex, signedInAt, type EpisodeRating, type ImdbEcho, type WatchSite, type WatchedTitle } from './watchSites'
+import { DiskCache } from './diskCache'
+import { SOUNDCLOUD_FORM, SOUNDCLOUD_POPUP, SOUNDCLOUD_SIGNED_IN, SOUNDCLOUD_SIGN_IN, SOUNDCLOUD_SOURCE, soundcloudAccount, soundcloudLikes, soundcloudMeta, soundcloudSet } from './soundcloud'
+import { isInventoryApps, isInventoryItems, sortInventory, type InventoryApp, type InventoryItem, type InventoryKey, type InventorySort } from './steamInventory'
 import { earnedAchievements, gameAchievements, playtimeHours, steamAuthUrl, steamIdFromRedirect, steamLanguage, steamSession, type SteamSession } from './steamLibrary'
 import { MAL_CLIENT_ID, anilistIdsFor, anilistMangaIdsFor, animeIds, codeFromRedirect, deleteMalEntry, exchangeCode, fetchMalList, isExpired, makeVerifier, mangaIds, malAuthUrl, malClientPair, malIdsFor, malMangaIdsFor, malStatus, pushMalEntry, refreshTokens, type MalEntry } from './malSync'
-import { deleteKitsuEntry, externalIdsFor, fetchKitsuList, findKitsuEntry, isKitsuExpired, KITSU_SESSION_PROBE, kitsuIdsFor, kitsuPasswordGrant, kitsuRefreshGrant, kitsuStatus, kitsuViewer, pushKitsuEntry, tokensFromKitsuSession, type KitsuEntry, type KitsuTokens } from './kitsuSync'
+import { deleteKitsuEntry, externalIdsFor, fetchKitsuList, findKitsuEntry, isKitsuExpired, KITSU_SESSION_PROBE, kitsuIdsFor, kitsuRefreshGrant, kitsuStatus, kitsuViewer, pushKitsuEntry, tokensFromKitsuSession, type KitsuEntry, type KitsuTokens } from './kitsuSync'
 import { LibraryView, LIBRARY_VIEW_TYPE } from './view'
 import { LibraryBlock } from './libraryBlock'
 import { addLog, addReadRange, logRating, tickLabel, todayIso } from './diary'
@@ -75,7 +79,6 @@ import { refreshTraktTokens, traktChanges, traktData, traktExpired, traktHistory
 import { airingDate, airingLabel, animeSchedules, seriesSchedule, type Airing } from './airing'
 import { cleanPsnName, exchangePsnCode, psnEarnedTrophies, psnExpired, psnLanguage, psnOwnedGames, psnPlayedGames, psnTrophyIdsFor, psnTrophySummary, psnTrophyTitles, refreshPsnTokens, type PsnOwnedGame, type PsnPlayedGame, type PsnTrophy, type PsnTrophySummary, type PsnTrophyTitle } from './psn'
 import { PsnLoginModal, psnSilentCode } from './ui/psnLoginModal'
-import { KitsuLoginModal } from './ui/kitsuLoginModal'
 import { AuthModal } from './ui/authModal'
 import { SIGNER_PROJECT, codeFromRedirect as nintendoCode, exchangeNintendoCode, nintendoAuth, nintendoPlayLog, type NintendoPlayedGame } from './nintendo'
 import { codeFromEpicRedirect, EPIC_AUTH_PROBE, epicAuthUrl, epicExpired, exchangeEpicCode, fetchEpicLibrary, refreshEpicTokens } from './epic'
@@ -237,7 +240,7 @@ const ENRICH_STEP_DELAY = 700
 const ENRICH_REVISION = '2.7.8'
 // the Library tab draws before the background work starts
 const BACKGROUND_DELAY = 3000
-const WATCH_SITES: WatchSite[] = ['imdb', 'netflix', 'youtube', 'claudeacademy', 'googleedu', 'bgg']
+const WATCH_SITES: WatchSite[] = ['imdb', 'netflix', 'youtube', 'claudeacademy', 'googleedu', 'openai', 'bgg']
 // the widest a note header grows, in px
 const HEADER_MAX_WIDTH = 1500
 
@@ -286,6 +289,14 @@ function copyValue<T>(value: T): T {
 	return value === undefined ? value : JSON.parse(JSON.stringify(value)) as T
 }
 
+function steamAppId(fm: Record<string, unknown>): number {
+	return Number(/^steam:(\d+)$/.exec(toStr(fm['Source ID']))?.[1] ?? /store\.steampowered\.com\/app\/(\d+)/.exec(toStr(fm.URL))?.[1])
+}
+
+// how many inventory items are drawn at a time: whole rows in one, two or three columns
+const INVENTORY_PAGE = 42
+const INVENTORY_KEYS: InventoryKey[] = ['date', 'name', 'count', 'type']
+
 export default class LibraryPlugin extends Plugin {
 	settings!: ILibrarySettings
 	private registry = new ProviderRegistry()
@@ -297,6 +308,7 @@ export default class LibraryPlugin extends Plugin {
 	categorySyncing = false
 	private isRefreshing = false
 	private settingTab: LibrarySettingTab | null = null
+	private shownCategories = 0
 	private malRefreshing: Promise<string | null> | null = null
 	private psnRefreshing: Promise<string | null> | null = null
 	private epicRefreshing: Promise<string | null> | null = null
@@ -308,6 +320,7 @@ export default class LibraryPlugin extends Plugin {
 	private lookingUp = false
 	private psnImporting = false
 	private watchImporting = false
+	private soundcloudImporting = false
 	// YouTube's older months and missing counts, running apart from the imports
 	private youtubeBackfilling = false
 	private nftImporting = false
@@ -398,6 +411,17 @@ export default class LibraryPlugin extends Plugin {
 	private coverFailed = new Set<string>()
 	private trophyLists = new Map<string, { trophies: PsnTrophy[]; total: number } | null>()
 	private openTrophies = new Set<string>()
+	private diskCache: DiskCache | null = null
+	private inventoryCounts: InventoryApp[] | null = null
+	private inventoryAsked = false
+	private steamAge = 0
+	private steamWaits = false
+	private inventories = new Map<number, InventoryItem[] | null>()
+	private inventoryDrawn = new Map<number, number>()
+
+	private get disk(): DiskCache {
+		return this.diskCache ??= new DiskCache(this.app.vault.adapter, `${this.manifest.dir ?? `${this.app.vault.configDir}/plugins/${this.manifest.id}`}/cache`)
+	}
 	private chapterLookups = new Set<string>()
 
 	async onload(): Promise<void> {
@@ -434,6 +458,7 @@ export default class LibraryPlugin extends Plugin {
 		))
 		this.settingTab = new LibrarySettingTab(this.app, this)
 		this.addSettingTab(this.settingTab)
+		this.shownCategories = this.settings.categories.length
 
 		this.registerView(LIBRARY_VIEW_TYPE, (leaf) => new LibraryView(leaf, this))
 		// The header shows a library note's description, so its callout is not shown a second time in reading
@@ -827,6 +852,11 @@ export default class LibraryPlugin extends Plugin {
 		}
 		await this.persistSettings()
 		this.refreshViews()
+		// an import may add a category of its own: Obsidian keeps the tab's rows until told they changed
+		if (this.settings.categories.length !== this.shownCategories) {
+			this.shownCategories = this.settings.categories.length
+			this.settingTab?.refresh()
+		}
 	}
 
 	// data.json changed on disk (another device via sync): reload or this session overwrites it
@@ -921,7 +951,7 @@ export default class LibraryPlugin extends Plugin {
 			() => this.airingIfDue(),
 			// MAL, AniList, Kitsu, then the game stores: each finds the notes the others wrote
 			() => this.malSyncIfDue(), () => this.anilistSyncIfDue(), () => this.kitsuSyncIfDue(),
-			() => this.psnSyncIfDue(), () => this.steamSyncIfDue(), () => this.nintendoSyncIfDue(), () => this.epicSyncIfDue(), () => this.eaSyncIfDue(),
+			() => this.psnSyncIfDue(), () => this.steamSyncIfDue(), () => this.nintendoSyncIfDue(), () => this.epicSyncIfDue(), () => this.eaSyncIfDue(), () => this.soundcloudSyncIfDue(),
 			...WATCH_SITES.map(site => () => this.watchSyncIfDue(site)),
 			() => this.traktSyncIfDue(),
 			// a first run, or a version that reads more than the notes hold, does not wait for the daily import
@@ -1166,7 +1196,7 @@ export default class LibraryPlugin extends Plugin {
 		await this.app.fileManager.processFrontMatter(file, (fm) => {
 			Object.assign(fm, {
 				Type: category.typeValue,
-				...(tracking && tracking !== 'watched' ? { Progress: meta.progressTotal ? `0/${String(meta.progressTotal)}` : '' } : {}),
+				...(tracking && tracking !== 'watched' && source !== SOUNDCLOUD_SOURCE ? { Progress: meta.progressTotal ? `0/${String(meta.progressTotal)}` : '' } : {}),
 				...(category.contentType === 'certificate' ? { Favorite: false } : { 'My Rating': null }),
 				...(tracking && tracking !== 'progress' ? { Complete: false } : {}),
 				...(category.contentType === 'collectible' ? { Count: 1 } : {}),
@@ -1626,7 +1656,7 @@ export default class LibraryPlugin extends Plugin {
 	}
 
 	private anyImporting(): boolean {
-		return this.watchImporting || this.malImporting || this.anilistImporting || this.kitsuImporting || this.gameImporting()
+		return this.watchImporting || this.soundcloudImporting || this.malImporting || this.anilistImporting || this.kitsuImporting || this.gameImporting()
 	}
 
 	private async syncNote(file: TFile): Promise<void> {
@@ -1927,7 +1957,7 @@ export default class LibraryPlugin extends Plugin {
 					resolve(answer !== null)
 					if (answer) void this.watchImport(site, true)
 				})()
-			}, { title: tr(`site.${site}.loginTitle`), extract: (url) => signedInAt(site, url), pageProbe: site === 'claudeacademy' ? ACADEMY_SIGNED_IN : site === 'googleedu' ? EXCEED_SIGNED_IN : site === 'bgg' ? BGG_SIGNED_IN : undefined, popupsInPlace: site === 'claudeacademy' }).open()
+			}, { title: tr(`site.${site}.loginTitle`), extract: (url) => signedInAt(site, url), pageProbe: site === 'claudeacademy' ? ACADEMY_SIGNED_IN : site === 'googleedu' ? EXCEED_SIGNED_IN : site === 'openai' ? OPENAI_SIGNED_IN : site === 'bgg' ? BGG_SIGNED_IN : undefined, popupsInPlace: site === 'claudeacademy' }).open()
 		})
 	}
 
@@ -1950,7 +1980,7 @@ export default class LibraryPlugin extends Plugin {
 		}
 		if (site === 'youtube') return this.youtubeImport(loud)
 		if (site === 'claudeacademy') return this.academyImport(loud)
-		if (site === 'googleedu') return this.googleEduImport(loud)
+		if (site === 'googleedu' || site === 'openai') return this.certificateListImport(site, loud)
 		if (site === 'bgg') return this.bggImport(loud)
 		this.watchImporting = true
 		const name = SITE_NAME[site]
@@ -2024,8 +2054,6 @@ export default class LibraryPlugin extends Plugin {
 	// YouTube: a note per video, Shorts left out, in the Video category made on first use. The first import brings
 	// the last 7 days, later ones every day since the last; a video seen again on a later day counts a rewatch.
 	// Then one older month a day, back to the start of the history, so years of it never land at once.
-	// Google for Education's certificates into Certificates: the public page of each one on the Credentials list,
-	// which the note is made from (and photographed for its picture) without a sign-in
 	// The BoardGameGeek collection into Board games: a game you own, rated, played or wish for; your score in a
 	// note wins over BGG's, plays only grow.
 	private async bggImport(loud: boolean): Promise<void> {
@@ -2097,14 +2125,121 @@ export default class LibraryPlugin extends Plugin {
 		}
 	}
 
-	private async googleEduImport(loud: boolean): Promise<void> {
-		this.watchImporting = true
-		const site = SITE_NAME.googleedu
+	// The sign-in window tells whose likes to read; they are public, so the import needs no session
+	connectSoundcloud(): Promise<boolean> {
+		if (!Platform.isDesktopApp) {
+			new Notice(tr('notice.site.desktopOnly', { site: 'SoundCloud' }))
+			return Promise.resolve(false)
+		}
+		return new Promise<boolean>((resolve) => {
+			new AuthModal(this.app, SOUNDCLOUD_SIGN_IN, (answer) => {
+				void (async () => {
+					const user = soundcloudAccount(answer)
+					if (user) {
+						this.settings.soundcloudUser = user
+						this.settings.soundcloudLastImport = 0
+						await this.saveSettings()
+					}
+					resolve(user !== null)
+					if (user) void this.soundcloudImport(true)
+				})()
+			}, { title: tr('site.soundcloud.loginTitle'), extract: () => null, pageProbe: SOUNDCLOUD_SIGNED_IN, pageCss: SOUNDCLOUD_FORM, framePopup: SOUNDCLOUD_POPUP }).open()
+		})
+	}
+
+	// signed out of the window too, so the next sign-in can be another account
+	async disconnectSoundcloud(): Promise<void> {
+		this.settings.soundcloudUser = null
+		this.settings.soundcloudLastImport = 0
+		await this.saveSettings()
+		try {
+			type Cookies = { get: (filter: { domain: string }) => Promise<{ name: string; domain?: string; path?: string }[]>; remove: (url: string, name: string) => Promise<void> }
+			const remote = (window as unknown as { require?: (m: string) => { remote?: { session?: { fromPartition: (p: string) => { cookies: Cookies } } } } }).require?.('electron')?.remote
+			const cookies = remote?.session?.fromPartition(DEFAULT_PARTITION).cookies
+			for (const c of await cookies?.get({ domain: 'soundcloud.com' }) ?? []) {
+				await cookies?.remove(`https://${(c.domain ?? 'soundcloud.com').replace(/^\./, '')}${c.path ?? '/'}`, c.name)
+			}
+		} catch { /* no Electron session here (mobile) */ }
+	}
+
+	private async soundcloudSyncIfDue(): Promise<void> {
+		if (!Platform.isDesktopApp || Date.now() - this.settings.soundcloudLastImport < 24 * 3600000) return
+		await this.soundcloudImport(false)
+	}
+
+	// Liked albums, playlists and the tracks that are on none of the liked albums, a note each. The daily read adds
+	// only what was liked since the last one, so a deleted note stays deleted; asked for by hand, it reads them all.
+	async soundcloudImport(loud = false): Promise<void> {
+		const user = this.settings.soundcloudUser
+		if (!user || this.soundcloudImporting) return
+		this.soundcloudImporting = true
+		const site = 'SoundCloud'
+		const gone = (): boolean => this.unloaded || this.settings.soundcloudUser?.id !== user.id
 		try {
 			if (loud) new Notice(tr('notice.site.importing', { site }))
-			const urls = await exceedCertificates()
+			const likes = await soundcloudLikes(user.id)
+			if (!likes) throw new Error('SoundCloud gave no list of likes')
+			const known = new Set<string>()
+			const music: Record<string, unknown>[] = []
+			for (const file of this.app.vault.getMarkdownFiles()) {
+				const fm = this.app.metadataCache.getFileCache(file)?.frontmatter
+				if (!fm) continue
+				if (toStr(fm.Source) === SOUNDCLOUD_SOURCE) known.add(toStr(fm['Source ID']))
+				else if (this.kindOf(fm) === 'music') music.push(fm)
+			}
+			// a few minutes of overlap for a clock that is off
+			const since = loud ? 0 : this.settings.soundcloudLastImport - 5 * 60000
+			const fresh = likes.filter(like => !known.has(like.sourceId) && like.at >= since)
+			const tracksToo = fresh.some(like => like.sourceId.startsWith(`${SOUNDCLOUD_SOURCE}:tracks:`))
+			const onAlbums = new Set<string>()
+			let created = 0
+			let category: ICategory | undefined
+			const add = async (sourceId: string, meta: NormalizedMetadata): Promise<void> => {
+				const name = toStr(meta.fields.Name)
+				const artist = toStrArray(meta.fields.Creator)[0] ?? ''
+				// the same record found through the search is in the library already
+				if (!name || music.some(fm => sameTitle(toStr(fm.Name), name) && sameTitle(linkLabel(toStrArray(fm.Creator)[0] ?? ''), artist))) return
+				category = category ?? await this.categoryFor('music')
+				await this.newNote(category, SOUNDCLOUD_SOURCE, sourceId, name, meta, { Complete: true })
+				known.add(sourceId)
+				created++
+			}
+			// the albums first: their tracks get no notes of their own
+			for (const like of likes) {
+				if (!like.sourceId.startsWith(`${SOUNDCLOUD_SOURCE}:playlists:`)) continue
+				const isNew = fresh.includes(like)
+				if (!isNew && !(like.album && tracksToo)) continue
+				const set = await soundcloudSet(like.sourceId.slice(like.sourceId.lastIndexOf(':') + 1))
+				if (gone()) return
+				if (!set) continue
+				if (like.album) for (const id of set.ids) onAlbums.add(`${SOUNDCLOUD_SOURCE}:tracks:${String(id)}`)
+				if (isNew) await add(like.sourceId, soundcloudMeta(set.thing, set.titles))
+			}
+			for (const like of fresh) {
+				if (gone()) return
+				if (like.sourceId.startsWith(`${SOUNDCLOUD_SOURCE}:tracks:`) && !onAlbums.has(like.sourceId)) await add(like.sourceId, soundcloudMeta(like.thing))
+			}
+			this.settings.soundcloudLastImport = Date.now()
+			await this.saveSettings()
+			if (loud || created > 0) new Notice(tr('notice.site.imported', { site, created, updated: 0 }))
+		} catch (e) {
+			console.error('Library: SoundCloud import error', e)
+			if (loud) new Notice(tr('notice.site.failed', { site }))
+		} finally {
+			this.soundcloudImporting = false
+		}
+	}
+
+	// Google for Education's and OpenAI Academy's certificates into Certificates: the public page of each one on the
+	// account's list, which the note is made from without a sign-in
+	private async certificateListImport(key: 'googleedu' | 'openai', loud: boolean): Promise<void> {
+		this.watchImporting = true
+		const site = SITE_NAME[key]
+		try {
+			if (loud) new Notice(tr('notice.site.importing', { site }))
+			const urls = await (key === 'openai' ? openaiCertificates() : exceedCertificates())
 			if (urls === 'signed-out') {
-				this.settings.watchSites.googleedu.connected = false
+				this.settings.watchSites[key].connected = false
 				await this.saveSettings()
 				new Notice(tr('notice.site.signedOut', { site }))
 				return
@@ -2115,25 +2250,26 @@ export default class LibraryPlugin extends Plugin {
 			const known = new Set<string>()
 			for (const file of this.app.vault.getMarkdownFiles()) {
 				const fm = this.app.metadataCache.getFileCache(file)?.frontmatter
-				if (fm && toStr(fm.Source) === CERTIFICATE_SOURCE) known.add(toStr(fm['Source ID']))
+				if (fm && toStr(fm.Source) === CERTIFICATE_SOURCE) known.add(credentialId(toStr(fm['Source ID'])))
 			}
 			let category: ICategory | undefined
 			let created = 0
 			for (const url of urls) {
 				if (this.unloaded) return
-				if (known.has(url)) continue
+				// a pasted link may sit on another subdomain: the certificate's own id tells them apart
+				if (known.has(credentialId(url))) continue
 				try {
 					const meta = await provider.fetch(url, 'certificate')
 					if (!meta) continue
 					category = category ?? await this.categoryFor('certificate')
 					await this.newNote(category, CERTIFICATE_SOURCE, url, toStr(meta.fields.Name) || url, meta)
-					known.add(url)
+					known.add(credentialId(url))
 					created++
 				} catch (e) {
-					console.error('Library: Google for Education import error', url, e)
+					console.error('Library: certificate import error', site, url, e)
 				}
 			}
-			this.settings.watchSites.googleedu.lastImport = Date.now()
+			this.settings.watchSites[key].lastImport = Date.now()
 			await this.saveSettings()
 			if (loud || created > 0) new Notice(tr('notice.site.imported', { site, created, updated: 0 }))
 		} finally {
@@ -3968,6 +4104,10 @@ export default class LibraryPlugin extends Plugin {
 	}
 
 	connectTrakt(): Promise<boolean> {
+		if (!Platform.isDesktopApp) {
+			new Notice(tr('notice.site.desktopOnly', { site: 'Trakt' }))
+			return Promise.resolve(false)
+		}
 		return new Promise<boolean>((resolve) => {
 			new TraktLoginModal(this.app, (tokens) => {
 				void (async () => {
@@ -4349,6 +4489,7 @@ export default class LibraryPlugin extends Plugin {
 		youtube: ['watchSites.youtube', 'youtubeBackfill'],
 		claudeacademy: ['watchSites.claudeacademy'],
 		googleedu: ['watchSites.googleedu'],
+		openai: ['watchSites.openai'],
 		bgg: ['watchSites.bgg'],
 	}
 
@@ -4456,14 +4597,17 @@ export default class LibraryPlugin extends Plugin {
 	// the sign-in window takes that account's sign-in into the default session with it.
 	async disconnectFirst(service: AccountService, clear: () => void): Promise<void> {
 		await this.withAccountLock(async () => {
+			const steamId = service === 'steam' ? this.settings.steamId.trim() : ''
 			const extras = this.settings.extraAccounts[service] ?? []
 			const next = extras[0]
 			if (!next) {
 				clear()
+				await this.forgetSteam(steamId)
 				await this.saveSettings()
 				return
 			}
 			for (const key of LibraryPlugin.ACCOUNT_KEYS[service]) this.setAccountValue(key, copyValue(next.data[key]))
+			await this.forgetSteam(steamId)
 			await this.moveSignIn(accountPartition(next.id), DEFAULT_PARTITION)
 			this.settings.extraAccounts[service] = extras.slice(1)
 			await this.saveSettings()
@@ -5211,40 +5355,26 @@ export default class LibraryPlugin extends Plugin {
 		}
 	}
 
-	// Kitsu runs the password grant only (no OAuth apps), so desktop signs in on
-	// the real site inside the auth window and the session is read back from its
-	// storage; mobile keeps the plain form: no webview there.
+	// Kitsu runs the password grant only (no OAuth apps), so you sign in on the real
+	// site inside the auth window and the session is read back from its storage.
 	connectKitsu(): Promise<boolean> {
-		if (Platform.isDesktopApp) {
-			return new Promise<boolean>((resolve) => {
-				new AuthModal(this.app, 'https://kitsu.app/', (answer) => {
-					void (async () => {
-						const tokens = answer ? tokensFromKitsuSession(answer) : null
-						if (!tokens) {
-							if (answer) new Notice(tr('notice.kitsu.connectFailed'))
-							resolve(false)
-							return
-						}
-						resolve(await this.kitsuFinishConnect(tokens))
-					})()
-				}, { title: tr('kitsu.loginTitle'), extract: () => null, pageProbe: KITSU_SESSION_PROBE }).open()
-			})
+		if (!Platform.isDesktopApp) {
+			new Notice(tr('notice.site.desktopOnly', { site: 'Kitsu' }))
+			return Promise.resolve(false)
 		}
-		return new Promise((resolve) => {
-			new KitsuLoginModal(this.app, (username, password) => {
-				void this.kitsuConnect(username, password, resolve)
-			}).open()
+		return new Promise<boolean>((resolve) => {
+			new AuthModal(this.app, 'https://kitsu.app/', (answer) => {
+				void (async () => {
+					const tokens = answer ? tokensFromKitsuSession(answer) : null
+					if (!tokens) {
+						if (answer) new Notice(tr('notice.kitsu.connectFailed'))
+						resolve(false)
+						return
+					}
+					resolve(await this.kitsuFinishConnect(tokens))
+				})()
+			}, { title: tr('kitsu.loginTitle'), extract: () => null, pageProbe: KITSU_SESSION_PROBE }).open()
 		})
-	}
-
-	private async kitsuConnect(username: string, password: string, done: (ok: boolean) => void): Promise<void> {
-		const tokens = await kitsuPasswordGrant(username, password)
-		if (!tokens) {
-			new Notice(tr('notice.kitsu.connectFailed'))
-			done(false)
-			return
-		}
-		done(await this.kitsuFinishConnect(tokens))
 	}
 
 	private async kitsuFinishConnect(tokens: KitsuTokens): Promise<boolean> {
@@ -5677,6 +5807,7 @@ export default class LibraryPlugin extends Plugin {
 				if (s.epicTokens) await this.epicImport(true)
 				if (s.eaTokens) await this.eaImport(true)
 			}
+			if (kind === 'music') await this.soundcloudImport(true)
 			if (kind === 'manual' && category.typeValue === VIDEO_CATEGORY && s.watchSites.youtube.connected) await this.watchImport('youtube', true)
 			if (isNftCategory(category) && walletPairs(s.nftWallets).length > 0) await this.nftImport(true)
 			if (!isNftCategory(category)) {
@@ -5700,7 +5831,8 @@ export default class LibraryPlugin extends Plugin {
 		if (this.settings.nintendoTokens) await this.nintendoImport(true)
 		if (this.settings.epicTokens) await this.epicImport(true)
 		if (this.settings.eaTokens) await this.eaImport(true)
-		for (const site of ['imdb', 'netflix', 'youtube', 'claudeacademy', 'googleedu', 'bgg'] as const) if (this.settings.watchSites[site].connected) await this.watchImport(site, true)
+		await this.soundcloudImport(true)
+		for (const site of ['imdb', 'netflix', 'youtube', 'claudeacademy', 'googleedu', 'openai', 'bgg'] as const) if (this.settings.watchSites[site].connected) await this.watchImport(site, true)
 		if (walletPairs(this.settings.nftWallets).length > 0) await this.nftImport(true)
 	}
 
@@ -6599,7 +6731,16 @@ export default class LibraryPlugin extends Plugin {
 		this.refreshActions.set(view, view.addAction('refresh-cw', tr('cmd.refresh'), () => {
 			this.app.workspace.setActiveLeaf(view.leaf, { focus: true })
 			void this.tryRefresh(true)
+			this.refreshInventory(file)
 		}))
+	}
+
+	// the note's own update button reads an opened inventory anew, before its day is out
+	private refreshInventory(file: TFile): void {
+		const fm = this.app.metadataCache.getFileCache(file)?.frontmatter
+		const steamId = this.settings.steamId.trim()
+		const app = fm && this.inventoryCounts?.find(a => a.appId === steamAppId(fm))
+		if (app && steamId && !this.accountSwapping && this.inventories.get(app.appId)) this.loadInventory(steamId, app, true)
 	}
 
 	// anchors in `mod-header` (survives section re-renders); false when it fell back to a sizer child
@@ -8090,36 +8231,47 @@ export default class LibraryPlugin extends Plugin {
 				return token ? psnEarnedTrophies(token, psnId, psnLanguage(getLanguage())) : null
 			})
 		}
-		const appId = Number(/^steam:(\d+)$/.exec(toStr(fm['Source ID']))?.[1] ?? /store\.steampowered\.com\/app\/(\d+)/.exec(toStr(fm.URL))?.[1])
-		if (appId > 0 && Platform.isDesktopApp && this.settings.steamId.trim()) {
-			this.awardsBlock(wrap, `steam:${String(appId)}`, tr('header.achievements'), () => this.steamAwards(appId))
+		const appId = steamAppId(fm)
+		// an import is reading another account under this id: the blocks come once it is done
+		if (this.accountSwapping) {
+			if (appId > 0 && !this.steamWaits) {
+				this.steamWaits = true
+				void this.untilOneAccount().then(() => { this.steamWaits = false; if (!this.unloaded) this.refreshBanner() })
+			}
+			return
+		}
+		const steamId = this.settings.steamId.trim()
+		if (appId > 0 && steamId) {
+			this.awardsBlock(wrap, `steam:${String(appId)}`, tr('header.achievements'), () => this.steamAwards(steamId, appId), `steam-${steamId}-achievements-${String(appId)}`)
+			this.inventoryBlock(wrap, steamId, appId)
 		}
 	}
 
-	private async steamAwards(appId: number): Promise<{ trophies: PsnTrophy[]; total: number } | null> {
-		const session = await steamSession(this.settings.steamId.trim())
-		if (!session) return null
-		try {
+	private async steamAwards(steamId: string, appId: number): Promise<{ trophies: PsnTrophy[]; total: number } | null> {
+		return this.withSteam(steamId, async (session) => {
 			const defs = await gameAchievements(appId, steamLanguage(getLanguage()))
 			const unlocks = defs ? await session.unlocks(appId) : null
 			if (!defs || !unlocks) return null
 			return { trophies: earnedAchievements(appId, defs, unlocks), total: defs.length }
-		} finally {
-			session.close()
-		}
+		})
 	}
 
-	private awardsBlock(wrap: HTMLElement, titleId: string, label: string, load: () => Promise<{ trophies: PsnTrophy[]; total: number } | null>): void {
+	private awardsBlock(wrap: HTMLElement, titleId: string, label: string, load: () => Promise<{ trophies: PsnTrophy[]; total: number } | null>, key = ''): void {
 		if (!this.trophyLists.has(titleId)) {
 			this.trophyLists.set(titleId, null)
-			void load().catch((e: unknown) => {
-				console.error('Library: awards error', titleId, e)
-				return null
-			}).then(list => {
-				if (!list) { this.trophyLists.delete(titleId); return }
+			const current = key.startsWith('steam-') ? this.sameSteam() : () => true
+			const show = (list: { trophies: PsnTrophy[]; total: number }): void => {
 				this.trophyLists.set(titleId, list)
 				if (list.trophies.length > 0) this.refreshBanner()
-			})
+			}
+			const valid = (data: unknown): data is { trophies: PsnTrophy[]; total: number } => Array.isArray((data as { trophies?: unknown } | null)?.trophies)
+			const fetched = key
+				? this.disk.show(`${key}-${getLanguage()}`, valid, load, show, current)
+				: load().then(list => { if (list) show(list); return list !== null })
+			void fetched.catch((e: unknown) => {
+				console.error('Library: awards error', titleId, e)
+				return false
+			}).then(ok => { if (!ok && current()) this.trophyLists.delete(titleId) })
 		}
 		const list = this.trophyLists.get(titleId)
 		if (!list || list.trophies.length === 0) return
@@ -8152,6 +8304,146 @@ export default class LibraryPlugin extends Plugin {
 			side.createDiv({ text: new Date(trophy.earnedAt).toLocaleDateString(getLanguage() + '-u-nu-latn', { day: 'numeric', month: 'short', year: 'numeric' }) })
 			if (trophy.rate !== null) side.createDiv({ cls: 'note-header-trophy-rate', text: tr('header.trophyRate', { rate: formatNumber(trophy.rate) }) })
 		}
+	}
+
+	private async withSteam<T>(steamId: string, ask: (session: SteamSession) => Promise<T | null>): Promise<T | null> {
+		if (!Platform.isDesktopApp) return null
+		await this.untilOneAccount()
+		// signed out or replaced while this waited
+		if (this.settings.steamId.trim() !== steamId) return null
+		const session = await steamSession(steamId)
+		if (!session) return null
+		try {
+			return await ask(session)
+		} finally {
+			session.close()
+		}
+	}
+
+	// A Steam game with items in the account's inventory. One small answer a day tells which games have any; the
+	// items themselves are asked for when the block is opened, kept on disk and drawn as they are scrolled to.
+	private inventoryBlock(wrap: HTMLElement, steamId: string, appId: number): void {
+		if (!this.inventoryAsked) {
+			this.inventoryAsked = true
+			void this.disk.show(`steam-${steamId}-inventories`, isInventoryApps, () => this.withSteam(steamId, session => session.inventoryApps()), (apps) => {
+				this.inventoryCounts = apps
+				if (apps.length > 0) this.refreshBanner()
+			}, this.sameSteam()).catch((e: unknown) => { console.error('Library: Steam inventory error', e) })
+		}
+		const app = this.inventoryCounts?.find(a => a.appId === appId)
+		if (!app) return
+		const label = tr('header.inventory')
+		const id = `inventory:${String(appId)}`
+		const open = this.openTrophies.has(id)
+		const block = wrap.createDiv({ cls: 'note-header-seasons note-header-trophy-list' })
+		const row = block.createDiv({ cls: 'note-header-season' })
+		row.createDiv({ cls: 'note-header-season-name', text: label })
+		if (open && this.inventories.get(appId)) this.inventorySort(row, appId)
+		row.createDiv({ cls: 'note-header-season-episodes', text: formatNumber(app.count) })
+		const toggle = row.createEl('button', { cls: 'note-header-season-toggle clickable-icon', attr: { 'aria-label': label, 'aria-expanded': open ? 'true' : 'false' } })
+		setIcon(toggle, open ? 'chevron-up' : 'chevron-down')
+		toggle.addEventListener('click', (e) => {
+			e.preventDefault()
+			if (open) this.openTrophies.delete(id)
+			else this.openTrophies.add(id)
+			this.refreshBanner()
+		})
+		if (!open) return
+		if (!this.inventories.has(appId)) this.loadInventory(steamId, app)
+		const held = this.inventories.get(appId)
+		const items = held && sortInventory(held, this.settings.inventorySort)
+		const box = block.createDiv({ cls: 'note-header-trophies-earned' })
+		if (!items) {
+			box.createDiv({ cls: 'note-header-trophy-detail', text: tr('collection.loading') })
+			return
+		}
+		let at = 0
+		const draw = (upTo: number): void => {
+			for (; at < Math.min(upTo, items.length); at++) {
+				const thing = items[at]
+				if (!thing) continue
+				const item = box.createDiv({ cls: 'note-header-trophy-item' })
+				if (thing.icon) item.createEl('img', { cls: 'note-header-trophy-image', attr: { src: thing.icon, alt: '', loading: 'lazy', decoding: 'async' } })
+				const text = item.createDiv({ cls: 'note-header-trophy-text' })
+				text.createDiv({ cls: 'note-header-trophy-name', text: thing.name })
+				if (thing.type) text.createDiv({ cls: 'note-header-trophy-detail', text: thing.type })
+				if (thing.count > 1) item.createDiv({ cls: 'note-header-trophy-side', text: `×${formatNumber(thing.count)}` })
+			}
+			this.inventoryDrawn.set(appId, at)
+		}
+		draw(Math.max(INVENTORY_PAGE, this.inventoryDrawn.get(appId) ?? 0))
+		if (at >= items.length) return
+		const end = box.createDiv({ cls: 'library-grid-more' })
+		const more = new IntersectionObserver((entries) => {
+			if (!end.isConnected) { more.disconnect(); return }
+			if (!entries.some(entry => entry.isIntersecting)) return
+			more.unobserve(end)
+			draw(at + INVENTORY_PAGE)
+			if (at >= items.length) { more.disconnect(); end.remove(); return }
+			box.appendChild(end)
+			more.observe(end)
+		}, { rootMargin: '400px' })
+		more.observe(end)
+	}
+
+	// the same choice again turns the order around, as on the Library page
+	private inventorySort(row: HTMLElement, appId: number): void {
+		const sort = this.settings.inventorySort
+		const labels: Record<InventoryKey, string> = { date: tr('sort.date'), name: tr('sort.name'), count: tr('header.count'), type: tr('filter.kind') }
+		const button = row.createEl('button', { cls: 'note-header-inventory-sort', text: `${labels[sort.key]} ${sort.asc ? '↑' : '↓'}`, attr: { 'aria-haspopup': 'true' } })
+		button.addEventListener('click', (e) => {
+			e.preventDefault()
+			const menu = new Menu()
+			for (const key of INVENTORY_KEYS) {
+				menu.addItem(item => item.setTitle(labels[key]).setChecked(sort.key === key).onClick(() => {
+					this.settings.inventorySort = { key, asc: sort.key === key ? !sort.asc : key === 'name' || key === 'type' }
+					this.inventoryDrawn.delete(appId)
+					void this.persistSettings()
+					this.refreshBanner()
+				}))
+			}
+			// under the button: a key press has no pointer to open it at
+			const { left, bottom } = button.getBoundingClientRect()
+			menu.showAtPosition({ x: left, y: bottom + 4 }, button.doc)
+		})
+	}
+
+	private loadInventory(steamId: string, app: InventoryApp, force = false): void {
+		const { appId } = app
+		if (!this.inventories.has(appId)) this.inventories.set(appId, null)
+		const current = this.sameSteam()
+		void this.disk.show(`steam-${steamId}-inventory-${String(appId)}-${getLanguage()}`, isInventoryItems, () => this.withSteam(steamId, session => session.inventory(app, steamLanguage(getLanguage()))), (items) => {
+			this.inventories.set(appId, items)
+			this.refreshBanner()
+		}, current, force).catch((e: unknown) => {
+			console.error('Library: Steam inventory error', appId, e)
+			return false
+		}).then(ok => {
+			if (ok || !current()) return
+			// folded again rather than loading for ever: opening it asks once more
+			this.inventories.delete(appId)
+			this.openTrophies.delete(`inventory:${String(appId)}`)
+			new Notice(tr('notice.site.failed', { site: 'Steam' }))
+			this.refreshBanner()
+		})
+	}
+
+	// a signed-out account leaves nothing on disk or on screen
+	private async forgetSteam(steamId: string): Promise<void> {
+		if (!steamId) return
+		this.steamAge++
+		this.inventoryCounts = null
+		this.inventoryAsked = false
+		this.inventories.clear()
+		this.inventoryDrawn.clear()
+		for (const id of [...this.trophyLists.keys()]) if (id.startsWith('steam:')) this.trophyLists.delete(id)
+		await this.disk.forget(`steam-${steamId}-`)
+	}
+
+	// true until the account a load began with is signed out
+	private sameSteam(): () => boolean {
+		const age = this.steamAge
+		return () => this.steamAge === age
 	}
 
 	private watchedBox(checked: boolean, onChange: (watched: boolean) => void): HTMLElement {
@@ -8357,6 +8649,10 @@ export default class LibraryPlugin extends Plugin {
 		}
 		if (typeof this.settings.airingChecked !== 'number') this.settings.airingChecked = 0
 		if (typeof this.settings.upNextCategory !== 'string') this.settings.upNextCategory = ''
+		const inventorySort: Partial<InventorySort> | null = this.settings.inventorySort
+		this.settings.inventorySort = { key: INVENTORY_KEYS.find(key => key === inventorySort?.key) ?? 'date', asc: inventorySort?.asc === true }
+		if (typeof this.settings.soundcloudUser?.id !== 'number') this.settings.soundcloudUser = null
+		if (typeof this.settings.soundcloudLastImport !== 'number') this.settings.soundcloudLastImport = 0
 		if (typeof this.settings.steamLastImport !== 'number') this.settings.steamLastImport = 0
 		// earlier builds kept a field per network; now one list, sorted by what each address looks like
 		const savedWallets = this.settings.nftWallets as unknown
@@ -8393,8 +8689,8 @@ export default class LibraryPlugin extends Plugin {
 		if (!this.settings.imdbEcho || typeof this.settings.imdbEcho !== 'object') this.settings.imdbEcho = {}
 		if (!this.settings.netflixEcho || typeof this.settings.netflixEcho !== 'object') this.settings.netflixEcho = {}
 		const sites = (this.settings.watchSites && typeof this.settings.watchSites === 'object' ? this.settings.watchSites : {}) as Partial<ILibrarySettings['watchSites']>
-		this.settings.watchSites = { imdb: { connected: false, lastImport: 0 }, netflix: { connected: false, lastImport: 0 }, youtube: { connected: false, lastImport: 0 }, claudeacademy: { connected: false, lastImport: 0 }, googleedu: { connected: false, lastImport: 0 }, bgg: { connected: false, lastImport: 0 } }
-		for (const site of ['imdb', 'netflix', 'youtube', 'claudeacademy', 'googleedu', 'bgg'] as const) {
+		this.settings.watchSites = { imdb: { connected: false, lastImport: 0 }, netflix: { connected: false, lastImport: 0 }, youtube: { connected: false, lastImport: 0 }, claudeacademy: { connected: false, lastImport: 0 }, googleedu: { connected: false, lastImport: 0 }, openai: { connected: false, lastImport: 0 }, bgg: { connected: false, lastImport: 0 } }
+		for (const site of ['imdb', 'netflix', 'youtube', 'claudeacademy', 'googleedu', 'openai', 'bgg'] as const) {
 			const saved = sites[site]
 			if (saved && typeof saved === 'object') this.settings.watchSites[site] = { connected: saved.connected === true, lastImport: typeof saved.lastImport === 'number' ? saved.lastImport : 0 }
 		}

@@ -1,3 +1,4 @@
+import { inventoryApps, inventoryAppsScript, inventoryItems, inventoryPage, inventoryScript, type InventoryApp, type InventoryItem, type InventoryPage } from './steamInventory'
 import { requestUrl } from 'obsidian'
 import type { PsnTrophy } from './psn'
 import { authPartition } from './session'
@@ -81,6 +82,8 @@ export interface SteamSession {
 	stats(appId: number): Promise<SteamStats | null>
 	// Unlock times by achievement key, epoch seconds.
 	unlocks(appId: number): Promise<Map<number, number> | null>
+	inventoryApps(): Promise<InventoryApp[] | null>
+	inventory(app: InventoryApp, language: string): Promise<InventoryItem[] | null>
 	close(): void
 }
 
@@ -96,6 +99,8 @@ function ownedScript(steamId: string): string {
 // A hidden webview on the sign-in partition, on steamcommunity.com: it reads the profile's games page, whose
 // server-rendered data lists every owned game with playtime, and an achievements page per game.
 export async function steamSession(steamId: string): Promise<SteamSession | null> {
+	// the id comes from the settings file and ends up inside scripts
+	if (!/^7656119\d{10}$/.test(steamId)) return null
 	if (!/^7656119\d{10}$/.test(steamId)) return null
 	const win = activeDocument.win as Window & { createEl: typeof createEl }
 	const view = win.createEl('webview' as keyof HTMLElementTagNameMap, {
@@ -154,6 +159,23 @@ export async function steamSession(steamId: string): Promise<SteamSession | null
 			return { achieved: Math.min(earned.size, defs.length), total: defs.length }
 		},
 		unlocks,
+		inventoryApps: async () => inventoryApps(await read(inventoryAppsScript(id))),
+		inventory: async (app: InventoryApp, language: string): Promise<InventoryItem[] | null> => {
+			const pages: InventoryPage[] = []
+			for (const context of app.contexts) {
+				let start = ''
+				do {
+					// Steam turns away a hurried reader for hours
+					if (pages.length > 0) await new Promise<void>(resolve => { window.setTimeout(resolve, 1500) })
+					const page = inventoryPage(await read(inventoryScript(id, app.appId, context, language, start)))
+					// half an inventory would be stored as the whole one
+					if (!page) return null
+					pages.push(page)
+					start = page.next === start ? '' : page.next
+				} while (start)
+			}
+			return inventoryItems(pages)
+		},
 		close
 	}
 }

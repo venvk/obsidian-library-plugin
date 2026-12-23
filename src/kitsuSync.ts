@@ -66,10 +66,6 @@ async function tokenRequest(fields: Record<string, string>): Promise<KitsuTokens
 	}
 }
 
-export function kitsuPasswordGrant(username: string, password: string): Promise<KitsuTokens | null> {
-	return tokenRequest({ grant_type: 'password', username, password })
-}
-
 export function kitsuRefreshGrant(refresh: string): Promise<KitsuTokens | null> {
 	return tokenRequest({ grant_type: 'refresh_token', refresh_token: refresh })
 }

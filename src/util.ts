@@ -235,8 +235,10 @@ export function rankableProperties(frontmatters: Record<string, unknown>[], cove
 export function propertyValues(fm: Record<string, unknown>, property: string): string[] {
 	const lower = property.toLowerCase()
 	const values: string[] = []
-	for (const [key, value] of Object.entries(fm)) {
-		if (key.trim().toLowerCase() !== lower) continue
+	for (const key of Object.keys(fm)) {
+		// asked of every note for every top: the length settles most keys without building a string
+		if (key !== property && (key.length < lower.length || key.trim().toLowerCase() !== lower)) continue
+		const value = fm[key]
 		// Numbers count too ("Top: Year"): toStrArray would drop them.
 		const list = typeof value === 'number' && Number.isFinite(value) ? [String(value)] : toStrArray(value)
 		values.push(...list.map(linkLabel))
@@ -690,21 +692,35 @@ export function sniffImage(data: ArrayBuffer): string | null {
 	return null
 }
 
-export function coverSrc(app: App, raw: unknown): string | null {
+// Vault image a cover names: a path or the properties panel's "[[poster.jpg]]" / "![[...|300]]".
+export function coverFile(app: App, raw: unknown): TFile | null {
 	const value = toStr(raw).trim()
-	if (!value) return null
-	if (/^https?:\/\//i.test(value) || value.startsWith('data:image/')) return value
-	// Vault image: a path or the properties panel's "[[poster.jpg]]" / "![[...|300]]".
 	const link = value.match(/^!?\[\[([^\]|]+)/)
 	const rawPath = (link?.[1] ?? value).trim()
 	if (!rawPath) return null
-	let file = app.vault.getFileByPath(normalizePath(rawPath))
-		?? app.metadataCache.getFirstLinkpathDest(rawPath, '')
-	if (!file && rawPath.indexOf('#') >= 0) {
-		const withoutHash = (rawPath.split('#')[0] ?? '').trim()
-		file = app.vault.getFileByPath(normalizePath(withoutHash))
-			?? app.metadataCache.getFirstLinkpathDest(withoutHash, '')
+	const paths = [rawPath]
+	if (rawPath.indexOf('#') >= 0) paths.push((rawPath.split('#')[0] ?? '').trim())
+	for (const path of paths) {
+		const file = app.vault.getFileByPath(normalizePath(path))
+			?? app.metadataCache.getFirstLinkpathDest(path, '')
+		if (file) return file
 	}
+	// The library folder opened as a vault of its own (iOS lists only subfolders of the iCloud folder):
+	// "Library/Covers/x.jpg" is "Covers/x.jpg" there. Exact paths only, so a namesake elsewhere is not taken.
+	for (const path of paths) {
+		for (let rest = normalizePath(path); rest.indexOf('/') >= 0;) {
+			rest = rest.slice(rest.indexOf('/') + 1)
+			const file = app.vault.getFileByPath(rest)
+			if (file) return file
+		}
+	}
+	return null
+}
+
+export function coverSrc(app: App, raw: unknown): string | null {
+	const value = toStr(raw).trim()
+	if (/^https?:\/\//i.test(value) || value.startsWith('data:image/')) return value
+	const file = coverFile(app, value)
 	return file ? app.vault.getResourcePath(file) : null
 }
 

@@ -1,5 +1,5 @@
 import { requestUrl } from 'obsidian'
-import { dmyOf } from '../util'
+import { dmyOf, plainText, safeUrl } from '../util'
 import type { ContentProvider, ContentType, NormalizedMetadata, SearchResult } from './types'
 
 // Certificates and badges added by the link to their public page, no key: a Credly badge reads its Open
@@ -12,6 +12,8 @@ const CREDLY_BADGE = /^https:\/\/(?:www\.)?credly\.com\/badges\/([0-9a-f-]{36})/
 const SKILLJAR = /^https:\/\/verify\.skilljar\.com\/c\/[a-z0-9]+/i
 // Exceed LMS, where Google for Education (Gemini Academy) and others issue theirs
 const EXCEED = /^https:\/\/[a-z0-9-]+\.exceedlms\.com\/student\/award\/([A-Za-z0-9]+)/i
+// Accredible, where OpenAI Academy and others issue theirs, on a subdomain of each issuer
+export const ACCREDIBLE = /^https:\/\/(?:[a-z0-9-]+\.)?credential\.net\/([0-9a-f]{8}-[0-9a-f-]{27}|[a-z0-9]{8})(?:[/?#]|$)/i
 const ACADEMY = /^https:\/\/academy\.claude\.com\/verify\/([^/?#]+)/i
 const ACADEMY_VERIFY = 'https://academy.claude.com/api/anthropic.academy_public.api.v1alpha.AcademyPublicService/VerifyCertificate'
 
@@ -122,9 +124,35 @@ async function academyBadge(code: string, url: string): Promise<Certificate | nu
 	}
 }
 
+interface AccredibleCredential {
+	name?: string
+	description?: string
+	issued_on?: string
+	expired_on?: string
+	learning_outcomes?: string[]
+	embed_image?: string
+	issuer?: { name?: string }
+}
+
+// The page is an empty app: its facts come from the open request it makes itself
+async function accredible(id: string, url: string): Promise<Certificate | null> {
+	const found = (await getJson<{ data?: AccredibleCredential }>(`https://api.accredible.com/v1/credential-net/credentials/${id}`))?.data
+	if (!found?.name) return null
+	return {
+		name: found.name,
+		issuer: found.issuer?.name ?? '',
+		issued: dateOf(found.issued_on ?? ''),
+		expires: dateOf(found.expired_on ?? ''),
+		image: safeUrl(found.embed_image) ?? '',
+		skills: found.learning_outcomes ?? [],
+		description: plainText(found.description),
+		url,
+	}
+}
+
 // Claude Academy's verify code, Credly's badge id, Skilljar's certificate code
 export function credentialId(url: string): string {
-	const m = /^https:\/\/(?:academy\.claude\.com\/verify|(?:www\.)?credly\.com\/badges|verify\.skilljar\.com\/c|[a-z0-9-]+\.exceedlms\.com\/student\/award)\/([^/?#]+)/i.exec(url)
+	const m = /^https:\/\/(?:academy\.claude\.com\/verify|(?:www\.)?credly\.com\/badges|verify\.skilljar\.com\/c|[a-z0-9-]+\.exceedlms\.com\/student\/award|(?:[a-z0-9-]+\.)?credential\.net)\/([^/?#]+)/i.exec(url)
 	if (!m) return ''
 	// a stray % in a pasted link would throw: the code is kept as written then
 	try {
@@ -179,6 +207,8 @@ export async function readCertificate(url: string): Promise<Certificate | null> 
 	}
 	const credly = CREDLY_BADGE.exec(url)
 	if (credly) return openBadge(`https://www.credly.com/api/v1/obi/v2/badge_assertions/${credly[1] ?? ''}`, url)
+	const shared = ACCREDIBLE.exec(url)
+	if (shared) return accredible(shared[1] ?? '', url)
 	const html = await getText(url)
 	if (!html) return null
 	const doc = parse(html)
@@ -202,7 +232,8 @@ export class CertificateProvider implements ContentProvider {
 
 	// only a link answers: there is no catalogue of certificates to search by name
 	async search(query: string): Promise<SearchResult[]> {
-		const url = query.trim()
+		// Accredible ends a shared link with a tracking mark (#acc.…): the same certificate must not come in twice
+		const url = query.trim().replace(/(credential\.net\/[^?#]+)[?#].*$/i, '$1')
 		if (!/^https:\/\/\S+$/i.test(url)) return []
 		const found = await readCertificate(url)
 		if (!found) return []

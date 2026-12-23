@@ -471,6 +471,41 @@
 	flex-grow: 1;
 }
 
+/* Too narrow for one line: the name and counts on the first, all the buttons on the second. */
+@container library (max-width: 640px) {
+	.library-section-heading::before {
+		content: "";
+		order: 1;
+		flex-basis: 100%;
+		margin-top: -12px;
+	}
+
+	.library-section-heading > .library-filter,
+	.library-section-heading > .library-sort-dropdown,
+	.library-section-heading > .library-toolbar-spacer,
+	.library-section-heading > .library-category-map-btn {
+		order: 2;
+	}
+
+	/* Up next's buttons share the line with the sort: more of them than fit scroll sideways */
+	.library-section-heading > .library-filter {
+		flex: 1 1 0;
+		min-width: 0;
+		flex-wrap: nowrap;
+		overflow-x: auto;
+		overscroll-behavior-x: contain;
+		scrollbar-width: none;
+	}
+
+	.library-section-heading > .library-filter + .library-toolbar-spacer {
+		display: none;
+	}
+
+	.library-filter .library-filter-item {
+		flex-shrink: 0;
+	}
+}
+
 /* A category's filters: the sort trigger's look, the chosen one in the
    accent colour; their menus open from the left and scroll when long. */
 .library-sort-dropdown .library-sort-trigger.is-active {
@@ -1013,6 +1048,32 @@ sort trigger, the chosen one in the accent colour. */
 	border: none;
 }
 
+.note-header-player .note-header-still {
+	position: relative;
+	display: block;
+	height: 100%;
+}
+
+.note-header-still img {
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+}
+
+.note-header-still span {
+	position: absolute;
+	inset: 0;
+	margin: auto;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 56px;
+	height: 56px;
+	border-radius: 50%;
+	background: rgba(0, 0, 0, 0.6);
+	color: #fff;
+}
+
 .note-header-player iframe,
 .note-header-player video {
 	display: block;
@@ -1105,6 +1166,23 @@ sort trigger, the chosen one in the accent colour. */
 	color: var(--interactive-accent);
 }
 
+/* reads as text, opens the order menu */
+.note-header-wrap .note-header-inventory-sort {
+	flex-shrink: 0;
+	height: auto;
+	padding: 4px 8px;
+	background: transparent;
+	box-shadow: none;
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+}
+
+@media (hover: hover) {
+	.note-header-wrap .note-header-inventory-sort:hover {
+		background: var(--background-modifier-hover);
+	}
+}
+
 .note-header-wrap .note-header-season-toggle {
 	flex-shrink: 0;
 }
@@ -1144,6 +1222,11 @@ sort trigger, the chosen one in the accent colour. */
 	resize: vertical;
 }
 
+/* a long address wraps instead of stretching the setting past a phone's edge */
+.library-settings .setting-item-description {
+	overflow-wrap: anywhere;
+}
+
 /* A category's Type value and folder, unfolded under its row. */
 .library-settings-advanced-row {
 	padding-inline-start: var(--size-4-6);
@@ -1155,10 +1238,64 @@ sort trigger, the chosen one in the accent colour. */
 	margin-inline-end: var(--size-4-2);
 	color: var(--text-faint);
 	cursor: grab;
+	touch-action: none;
 }
 
 .library-settings-drag:hover {
 	color: var(--text-muted);
+}
+
+/* Obsidian stacks a setting on a phone: a category keeps its name, folder and
+   buttons on one line. A custom one has its name in the field already. */
+body.is-phone .modal .setting-item.library-settings-order-row {
+	flex-direction: row;
+	align-items: center;
+	gap: 6px;
+	-webkit-user-select: none;
+	user-select: none;
+	-webkit-touch-callout: none;
+}
+
+body.is-phone .modal .setting-item.library-settings-order-row .setting-item-info {
+	flex: 1 1 0;
+	align-self: center;
+	width: auto;
+	min-width: 0;
+	margin: 0;
+	overflow-wrap: anywhere;
+}
+
+body.is-phone .modal .setting-item.library-settings-order-row .setting-item-control {
+	display: contents;
+}
+
+body.is-phone .modal .setting-item.library-settings-order-row .setting-item-control > input {
+	flex: 0 1 116px;
+	width: 116px;
+	min-width: 0;
+}
+
+body.is-phone .modal .setting-item.library-settings-order-row .setting-item-control > .clickable-icon {
+	flex: none;
+	margin: 0;
+}
+
+body.is-phone .modal .setting-item.library-settings-order-row.is-custom .setting-item-info {
+	display: none;
+}
+
+body.is-phone .modal .setting-item.library-settings-order-row.is-custom .setting-item-control > input,
+body.is-phone .modal .setting-item.library-settings-order-row.is-custom .setting-item-control > select {
+	flex: 1 1 0;
+	width: 0;
+	min-width: 0;
+}
+
+.setting-item.library-settings-order-row.is-dragging {
+	position: relative;
+	z-index: 1;
+	opacity: 0.8;
+	pointer-events: none;
 }
 
 .setting-item.is-drop-target {
@@ -1473,7 +1610,20 @@ sort trigger, the chosen one in the accent colour. */
 	}
 
 	.library-time-col {
-		max-width: 300px;
+		max-width: none;
+	}
+}
+
+/* A phone holds two tops side by side; after the base rules, which it overrides. */
+@container library (max-width: 640px) {
+	.library-stats-tops {
+		grid-template-columns: repeat(auto-fit, minmax(max(140px, (100% - 48px) / 4), 1fr));
+		column-gap: 16px;
+	}
+
+	/* the activity grid shows as many months as fit */
+	.library-stats-tops > .library-profile-panel {
+		grid-column: 1 / -1;
 	}
 }
 
@@ -1499,7 +1649,9 @@ sort trigger, the chosen one in the accent colour. */
 	text-align: center;
 }
 
-.library-time-total {
+/* a block: as Obsidian's flex button it lost the space between "8 mo" and "19 d" */
+.library-time-hole .library-time-total {
+	display: block;
 	font-size: 0.68em;
 	font-weight: 600;
 	line-height: 1.15;
@@ -2390,6 +2542,16 @@ sort trigger, the chosen one in the accent colour. */
 	color: #4285f4;
 }
 
+.library-platform-row-icon.is-soundcloud {
+	background-color: #ff5500;
+	color: #ffffff;
+}
+
+.library-platform-row-icon.is-openai {
+	background-color: #000000;
+	color: #ffffff;
+}
+
 .library-platform-row-icon.is-claudeacademy {
 	background-color: #d97757;
 	color: #ffffff;
@@ -2423,6 +2585,19 @@ sort trigger, the chosen one in the accent colour. */
 .library-platform-row-icon svg {
 	width: 17px;
 	height: 17px;
+}
+
+.library-desktop-sign-in {
+	margin-top: 4px;
+	color: var(--text-normal);
+}
+
+.library-platform-row-icon.is-epic {
+	background-color: #2a2a2a;
+}
+
+.library-platform-row-icon.is-ea {
+	background-color: #ff4747;
 }
 
 .library-platform-status {
@@ -2509,10 +2684,16 @@ sort trigger, the chosen one in the accent colour. */
 	white-space: nowrap;
 }
 
+/* one, two or three columns by the width of the note */
 .note-header-wrap .note-header-trophies-earned {
-	display: flex;
-	flex-direction: column;
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(max(min(100%, 300px), (100% - 64px) / 3), 1fr));
+	column-gap: 32px;
 	padding: 4px 0 8px;
+}
+
+.note-header-wrap .note-header-trophies-earned > .library-grid-more {
+	grid-column: 1 / -1;
 }
 
 .note-header-wrap .note-header-trophy-item {
@@ -2654,6 +2835,13 @@ sort trigger, the chosen one in the accent colour. */
 	gap: 24px;
 	align-items: stretch;
 	padding: 14px 18px;
+}
+
+/* the rule above outranks the one that stacks a narrow panel, so it is said again here */
+@container library (max-width: 640px) {
+	.library-stats-taste .library-taste {
+		grid-template-columns: minmax(0, 1fr);
+	}
 }
 
 .library-stats-taste .library-taste-side {

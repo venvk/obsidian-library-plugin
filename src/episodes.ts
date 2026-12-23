@@ -161,7 +161,10 @@ export function writeBack(fm: Record<string, unknown>, states: SeasonState[], ki
 	const episodes = states.reduce((all, season) => all.concat(season.episodes), [] as EpisodeState[])
 	const total = episodes.length
 	const watched = episodes.filter((e) => e.watched).length
-	if (total > 0) {
+	if (fm.Source === 'soundcloud') {
+		// a liked album is listened to or not, it has no progress
+		if (total > 0) fm.Complete = watched === total
+	} else if (total > 0) {
 		// Book or album total = its entries; all episodes ticked = 100%, even when the source counted more.
 		const recorded = FLAT[kind] || watched === total ? total : Math.max(total, progressOf(fm).total)
 		fm.Progress = `${String(watched)}/${String(recorded)}`

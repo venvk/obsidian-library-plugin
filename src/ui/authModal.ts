@@ -26,6 +26,17 @@ export interface AuthModalOptions {
 	pageProbe?: string
 	// A sign-in that hops through another site's sign-in (Claude's) opens each popup in the sign-in window itself
 	popupsInPlace?: boolean
+	// styles for a page laid out wider than the window
+	pageCss?: string
+	// Obsidian lets no page open a window. A sign-in form in a frame that needs one asks through these instead: the
+	// script, run in the frame at `url`, answers with the address its button wanted, and `back` turns the address the
+	// window ends up at into the script that gives the form its answer
+	framePopup?: { url: string; script: string; back: (url: string) => string | null }
+}
+
+interface GuestFrame {
+	url: string
+	executeJavaScript: (code: string) => Promise<unknown>
 }
 
 interface ElectronBrowserWindow {
@@ -34,6 +45,7 @@ interface ElectronBrowserWindow {
 	close: () => void
 	isDestroyed: () => boolean
 	webContents?: {
+		setUserAgent: (agent: string) => void
 		on: (event: string, cb: (e: unknown, url: string) => void) => void
 	}
 }
@@ -45,6 +57,7 @@ interface ElectronRemote {
 	}
 	webContents?: {
 		fromId?: (wcId: number) => {
+			mainFrame?: { framesInSubtree: GuestFrame[] }
 			setWindowOpenHandler: (handler: (details: { url?: string }) => { action: 'deny' }) => void
 		}
 	}
@@ -86,7 +99,7 @@ export class AuthModal extends Modal {
 		;(window as unknown as Record<string, unknown>).__authTrail = trail
 		const arrive = (url: string): void => {
 			if (!url) return
-			const safe = url.replace(/([?#&]\w*(?:token|code|challenge|verifier)\w*=)[^&#\s]*/gi, '$1…')
+			const safe = url.replace(/([?#&]\w*(?:token|code|challenge|verifier|params)\w*=)[^&#\s]*/gi, '$1…')
 			if (trail[trail.length - 1] !== safe) trail.push(safe)
 			const result = this.opts.extract(url)
 			if (result) this.finish(result)
@@ -98,6 +111,24 @@ export class AuthModal extends Modal {
 		// `load-commit` catches the failed localhost hop the other events skip.
 		for (const name of ['will-navigate', 'did-start-navigation', 'did-redirect-navigation', 'did-navigate', 'load-commit', 'did-fail-load']) {
 			view.addEventListener(name, check)
+		}
+		const formFrame = (): GuestFrame | null => {
+			const form = this.opts.framePopup
+			if (!form) return null
+			try {
+				const id = (view as unknown as { getWebContentsId: () => number }).getWebContentsId()
+				const electron = (win as unknown as { require?: (mod: string) => { remote?: ElectronRemote } }).require?.('electron')
+				return electron?.remote?.webContents?.fromId?.(id)?.mainFrame?.framesInSubtree.find(frame => frame.url.startsWith(form.url)) ?? null
+			} catch {
+				return null
+			}
+		}
+		const popupArrive = (url: string): void => {
+			const answer = this.opts.framePopup?.back(url)
+			if (!answer) { arrive(url); return }
+			void formFrame()?.executeJavaScript(answer).catch(() => { /* the form went away */ })
+			const popup = this.activePopup
+			if (popup && !popup.isDestroyed()) popup.close()
 		}
 		const navigateGuest = (targetUrl: string): void => {
 			if (!targetUrl) return
@@ -112,7 +143,8 @@ export class AuthModal extends Modal {
 
 		// Popups for Google/Apple sign-ins share the partition so cookies carry over.
 		const openPopup = (targetUrl: string): void => {
-			if (!targetUrl) return
+			// an empty window its page meant to fill itself (SoundCloud's Google button) would stay empty here
+			if (!targetUrl || targetUrl === 'about:blank') return
 			if (this.opts.popupsInPlace) {
 				navigateGuest(targetUrl)
 				return
@@ -136,14 +168,17 @@ export class AuthModal extends Modal {
 					},
 				})
 				this.activePopup = popup
+				// Google turns away a browser it does not know
+				if (this.opts.framePopup) popup.webContents?.setUserAgent(userAgent)
 				popup.loadURL(targetUrl)
 				if (popup.webContents) {
-					popup.webContents.on('will-navigate', (_event, url) => arrive(url))
-					popup.webContents.on('did-navigate', (_event, url) => arrive(url))
+					popup.webContents.on('will-navigate', (_event, url) => popupArrive(url))
+					popup.webContents.on('did-navigate', (_event, url) => popupArrive(url))
 				}
 				popup.on('closed', () => {
 					this.activePopup = null
-					if (!this.done) {
+					// the form is still there and has its answer, or can be asked again
+					if (!this.done && !this.opts.framePopup) {
 						const guest = view as unknown as { getURL?: () => string; loadURL?: (url: string) => void }
 						const currentUrl = guest.getURL ? guest.getURL() : ''
 						if (currentUrl && currentUrl.indexOf('/id/api/redirect') === -1) {
@@ -172,6 +207,7 @@ export class AuthModal extends Modal {
 
 		// Electron 30+ catches guest popups through setWindowOpenHandler.
 		view.addEventListener('dom-ready', () => {
+			if (this.opts.pageCss) void (view as unknown as { insertCSS?: (css: string) => Promise<string> }).insertCSS?.(this.opts.pageCss).catch(() => { /* the page moved on */ })
 			try {
 				const guestEl = view as unknown as { getWebContentsId?: () => number }
 				if (typeof guestEl.getWebContentsId !== 'function') return
@@ -205,6 +241,7 @@ export class AuthModal extends Modal {
 		// and finds Obsidian's. On a page that runs the check the window takes Obsidian's own agent back and loads again;
 		// Google's sign-in, which needs the Chrome agent, keeps it.
 		let ownAgent = false
+		let tick = 0
 		const cloudflare = "!!(window._cf_chl_opt || document.querySelector('[name=\"cf-turnstile-response\"], script[src*=\"challenges.cloudflare.com\"]'))"
 		this.poll = win.setInterval(() => {
 			// the window was taken off the page without closing: nothing left to ask
@@ -236,6 +273,11 @@ export class AuthModal extends Modal {
 				if (guest.getURL) arrive(guest.getURL())
 			} catch {
 				return
+			}
+			if (this.opts.framePopup && tick++ % 2 === 0) {
+				void formFrame()?.executeJavaScript(this.opts.framePopup.script)
+					.then((url) => { if (typeof url === 'string' && url.startsWith('https://')) openPopup(url) })
+					.catch(() => { /* the frame is loading */ })
 			}
 			if (this.opts.pageProbe && guest.executeJavaScript) {
 				// The webview runs the call over IPC: a third callback argument fails

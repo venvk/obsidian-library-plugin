@@ -46,6 +46,10 @@ The note header lists the achievements you unlocked, with the date and the share
 
 When a game is on PlayStation too, its `Progress`, `Last Played`, and `Complete` follow PlayStation, so the two imports never undo each other.
 
+### Inventory
+
+A Steam game with items in your inventory, such as skins, has an Inventory block in its note's header, with the number of items. Open it to see them, sorted by date added, name, quantity or kind. Library asks Steam for the items when you first open the block, keeps them in the plugin's `cache` folder and asks again after a day, or at once when you press the note's update button. Disconnecting Steam deletes them.
+
 ## Nintendo Switch
 
 Nintendo lets only its own app read play activity. Library sends these requests through a third-party signing service, [nxapi-znca-api](https://github.com/samuelthomas2774/nxapi-znca-api), so Connect asks first. Your Nintendo Account token and the data of the Nintendo Switch app pass through that service. Only the sign-in token is kept on your device.

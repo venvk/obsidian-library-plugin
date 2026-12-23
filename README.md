@@ -44,12 +44,12 @@ Same name, different films? Add the year: `dune 1984`.
 
 ## Connect and sync
 
-Connect an account in the settings, and your lists and history arrive as notes. Imports run once a day while the Library tab is open, most of them on desktop only. Your own scores are never overwritten, and progress never moves backwards.
+Connect an account in the settings, and your lists and history arrive as notes. You sign in on desktop; your phone gets the notes when the vault syncs. Imports run once a day while the Library tab is open, most of them on desktop only. Your own scores are never overwritten, and progress never moves backwards.
 
 | | Services |
 | --- | --- |
 | Both ways | <img src="assets/connectors/anilist.svg" width="18" height="18" alt=""> AniList · <img src="assets/connectors/myanimelist.svg" width="18" height="18" alt=""> MyAnimeList · <img src="assets/connectors/kitsu.svg" width="18" height="18" alt=""> Kitsu · <img src="assets/connectors/imdb.svg" width="18" height="18" alt=""> IMDb · <img src="assets/connectors/netflix.svg" width="18" height="18" alt=""> Netflix · <img src="assets/connectors/youtube.svg" width="18" height="18" alt=""> YouTube · <img src="assets/connectors/trakt.svg" width="18" height="18" alt=""> Trakt |
-| Import | <img src="assets/connectors/playstation.svg" width="18" height="18" alt=""> PlayStation · <img src="assets/connectors/steam.svg" width="18" height="18" alt=""> Steam · <img src="assets/connectors/nintendo.svg" width="18" height="18" alt=""> Nintendo Switch · <img src="assets/connectors/epic.svg" width="18" height="18" alt=""> Epic Games · <img src="assets/connectors/ea.svg" width="18" height="18" alt=""> EA App · <img src="assets/connectors/boardgamegeek.svg" width="18" height="18" alt=""> BoardGameGeek · <img src="assets/connectors/claude.svg" width="18" height="18" alt=""> Claude Academy · <img src="assets/connectors/google.svg" width="18" height="18" alt=""> Google for Education |
+| Import | <img src="assets/connectors/playstation.svg" width="18" height="18" alt=""> PlayStation · <img src="assets/connectors/steam.svg" width="18" height="18" alt=""> Steam · <img src="assets/connectors/nintendo.svg" width="18" height="18" alt=""> Nintendo Switch · <img src="assets/connectors/epic.svg" width="18" height="18" alt=""> Epic Games · <img src="assets/connectors/ea.svg" width="18" height="18" alt=""> EA App · <img src="assets/connectors/boardgamegeek.svg" width="18" height="18" alt=""> BoardGameGeek · <img src="assets/connectors/soundcloud.svg" width="18" height="18" alt=""> SoundCloud · <img src="assets/connectors/claude.svg" width="18" height="18" alt=""> Claude Academy · <img src="assets/connectors/google.svg" width="18" height="18" alt=""> Google for Education · <img src="assets/connectors/openai.svg" width="18" height="18" alt=""> OpenAI Academy |
 
 What each one brings in and sends back: [connected accounts](https://github.com/venvk/obsidian-library-plugin/wiki/Connected-accounts).
 
