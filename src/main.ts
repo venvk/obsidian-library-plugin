@@ -1,5 +1,6 @@
 import {
 	Plugin,
+	Menu,
 	TFile,
 	MarkdownView,
 	Notice,
@@ -62,7 +63,7 @@ import { recommendationsFor, type Recommendation } from './recommendations'
 import { SITE_NAME, SITE_SIGN_IN, ACADEMY_SIGNED_IN, OPENAI_SIGNED_IN, BGG_SIGNED_IN, EXCEED_SIGNED_IN, bggCollection, academyBadge, academyBadges, openaiCertificates, certificatePicture, exceedCertificates, imdbHistory, netflixHistory, netflixRate, thumbOf, type NetflixEpisode, imdbRate, imdbRatingDelete, imdbSeason, imdbWatchlistAdd, imdbWatchlistRemove, netflixAddToList, netflixHideEpisodes, netflixHideViewing, seasonIndex, signedInAt, type EpisodeRating, type ImdbEcho, type WatchSite, type WatchedTitle } from './watchSites'
 import { DiskCache } from './diskCache'
 import { SOUNDCLOUD_FORM, SOUNDCLOUD_POPUP, SOUNDCLOUD_SIGNED_IN, SOUNDCLOUD_SIGN_IN, SOUNDCLOUD_SOURCE, soundcloudAccount, soundcloudLikes, soundcloudMeta, soundcloudSet } from './soundcloud'
-import { isInventoryApps, isInventoryItems, type InventoryApp, type InventoryItem } from './steamInventory'
+import { isInventoryApps, isInventoryItems, sortInventory, type InventoryApp, type InventoryItem, type InventoryKey, type InventorySort } from './steamInventory'
 import { earnedAchievements, gameAchievements, playtimeHours, steamAuthUrl, steamIdFromRedirect, steamLanguage, steamSession, type SteamSession } from './steamLibrary'
 import { MAL_CLIENT_ID, anilistIdsFor, anilistMangaIdsFor, animeIds, codeFromRedirect, deleteMalEntry, exchangeCode, fetchMalList, isExpired, makeVerifier, mangaIds, malAuthUrl, malClientPair, malIdsFor, malMangaIdsFor, malStatus, pushMalEntry, refreshTokens, type MalEntry } from './malSync'
 import { deleteKitsuEntry, externalIdsFor, fetchKitsuList, findKitsuEntry, isKitsuExpired, KITSU_SESSION_PROBE, kitsuIdsFor, kitsuRefreshGrant, kitsuStatus, kitsuViewer, pushKitsuEntry, tokensFromKitsuSession, type KitsuEntry, type KitsuTokens } from './kitsuSync'
@@ -292,8 +293,9 @@ function steamAppId(fm: Record<string, unknown>): number {
 	return Number(/^steam:(\d+)$/.exec(toStr(fm['Source ID']))?.[1] ?? /store\.steampowered\.com\/app\/(\d+)/.exec(toStr(fm.URL))?.[1])
 }
 
-// how many inventory items are drawn at a time
-const INVENTORY_PAGE = 40
+// how many inventory items are drawn at a time: whole rows in one, two or three columns
+const INVENTORY_PAGE = 42
+const INVENTORY_KEYS: InventoryKey[] = ['date', 'name', 'count', 'type']
 
 export default class LibraryPlugin extends Plugin {
 	settings!: ILibrarySettings
@@ -8336,6 +8338,7 @@ export default class LibraryPlugin extends Plugin {
 		const block = wrap.createDiv({ cls: 'note-header-seasons note-header-trophy-list' })
 		const row = block.createDiv({ cls: 'note-header-season' })
 		row.createDiv({ cls: 'note-header-season-name', text: label })
+		if (open && this.inventories.get(appId)) this.inventorySort(row, appId)
 		row.createDiv({ cls: 'note-header-season-episodes', text: formatNumber(app.count) })
 		const toggle = row.createEl('button', { cls: 'note-header-season-toggle clickable-icon', attr: { 'aria-label': label, 'aria-expanded': open ? 'true' : 'false' } })
 		setIcon(toggle, open ? 'chevron-up' : 'chevron-down')
@@ -8347,7 +8350,8 @@ export default class LibraryPlugin extends Plugin {
 		})
 		if (!open) return
 		if (!this.inventories.has(appId)) this.loadInventory(steamId, app)
-		const items = this.inventories.get(appId)
+		const held = this.inventories.get(appId)
+		const items = held && sortInventory(held, this.settings.inventorySort)
 		const box = block.createDiv({ cls: 'note-header-trophies-earned' })
 		if (!items) {
 			box.createDiv({ cls: 'note-header-trophy-detail', text: tr('collection.loading') })
@@ -8380,6 +8384,28 @@ export default class LibraryPlugin extends Plugin {
 			more.observe(end)
 		}, { rootMargin: '400px' })
 		more.observe(end)
+	}
+
+	// the same choice again turns the order around, as on the Library page
+	private inventorySort(row: HTMLElement, appId: number): void {
+		const sort = this.settings.inventorySort
+		const labels: Record<InventoryKey, string> = { date: tr('sort.date'), name: tr('sort.name'), count: tr('header.count'), type: tr('filter.kind') }
+		const button = row.createEl('button', { cls: 'note-header-inventory-sort', text: `${labels[sort.key]} ${sort.asc ? '↑' : '↓'}`, attr: { 'aria-haspopup': 'true' } })
+		button.addEventListener('click', (e) => {
+			e.preventDefault()
+			const menu = new Menu()
+			for (const key of INVENTORY_KEYS) {
+				menu.addItem(item => item.setTitle(labels[key]).setChecked(sort.key === key).onClick(() => {
+					this.settings.inventorySort = { key, asc: sort.key === key ? !sort.asc : key === 'name' || key === 'type' }
+					this.inventoryDrawn.delete(appId)
+					void this.persistSettings()
+					this.refreshBanner()
+				}))
+			}
+			// under the button: a key press has no pointer to open it at
+			const { left, bottom } = button.getBoundingClientRect()
+			menu.showAtPosition({ x: left, y: bottom + 4 }, button.doc)
+		})
 	}
 
 	private loadInventory(steamId: string, app: InventoryApp, force = false): void {
@@ -8623,6 +8649,8 @@ export default class LibraryPlugin extends Plugin {
 		}
 		if (typeof this.settings.airingChecked !== 'number') this.settings.airingChecked = 0
 		if (typeof this.settings.upNextCategory !== 'string') this.settings.upNextCategory = ''
+		const inventorySort: Partial<InventorySort> | null = this.settings.inventorySort
+		this.settings.inventorySort = { key: INVENTORY_KEYS.find(key => key === inventorySort?.key) ?? 'date', asc: inventorySort?.asc === true }
 		if (typeof this.settings.soundcloudUser?.id !== 'number') this.settings.soundcloudUser = null
 		if (typeof this.settings.soundcloudLastImport !== 'number') this.settings.soundcloudLastImport = 0
 		if (typeof this.settings.steamLastImport !== 'number') this.settings.steamLastImport = 0

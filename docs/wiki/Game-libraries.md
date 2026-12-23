@@ -48,7 +48,7 @@ When a game is on PlayStation too, its `Progress`, `Last Played`, and `Complete`
 
 ### Inventory
 
-A Steam game with items in your inventory, such as skins, has an Inventory block in its note's header, with the number of items. Open it to see them. Library asks Steam for the items when you first open the block, keeps them in the plugin's `cache` folder and asks again after a day, or at once when you press the note's update button. Disconnecting Steam deletes them.
+A Steam game with items in your inventory, such as skins, has an Inventory block in its note's header, with the number of items. Open it to see them, sorted by date added, name, quantity or kind. Library asks Steam for the items when you first open the block, keeps them in the plugin's `cache` folder and asks again after a day, or at once when you press the note's update button. Disconnecting Steam deletes them.
 
 ## Nintendo Switch
 

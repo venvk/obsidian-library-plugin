@@ -8,6 +8,7 @@ import type { EpicTokens } from './epic'
 import type { EaTokens } from './ea'
 import type { ImdbEcho, WatchSite } from './watchSites'
 import type { Airing } from './airing'
+import type { InventorySort } from './steamInventory'
 
 export const progressPattern: RegExp = /^(\d+)\s*\/\s*(\d+)$/
 export const dmyDatePattern: RegExp = /^(\d{2})\.(\d{2})\.(\d{4})$/
@@ -46105,6 +46106,7 @@ export interface ILibrarySettings {
 	upNextAt: number
 	// Category Up next shows, by name; empty = all.
 	upNextCategory: string
+	inventorySort: InventorySort
 	// Off: not-started titles appear in Up next only.
 	upNextInCategories: boolean
 	// categories whose unstarted titles stay out of Up next, by name
@@ -46219,6 +46221,7 @@ export const DEFAULT_SETTINGS: ILibrarySettings = {
 	soonAt: 0,
 	upNextAt: 999,
 	upNextCategory: '',
+	inventorySort: { key: 'date', asc: false },
 	upNextInCategories: true,
 	upNextHidden: [],
 	showCardInfo: true,

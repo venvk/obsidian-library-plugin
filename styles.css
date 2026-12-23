@@ -1166,6 +1166,23 @@ sort trigger, the chosen one in the accent colour. */
 	color: var(--interactive-accent);
 }
 
+/* reads as text, opens the order menu */
+.note-header-wrap .note-header-inventory-sort {
+	flex-shrink: 0;
+	height: auto;
+	padding: 4px 8px;
+	background: transparent;
+	box-shadow: none;
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+}
+
+@media (hover: hover) {
+	.note-header-wrap .note-header-inventory-sort:hover {
+		background: var(--background-modifier-hover);
+	}
+}
+
 .note-header-wrap .note-header-season-toggle {
 	flex-shrink: 0;
 }
@@ -2667,10 +2684,16 @@ body.is-phone .modal .setting-item.library-settings-order-row.is-custom .setting
 	white-space: nowrap;
 }
 
+/* one, two or three columns by the width of the note */
 .note-header-wrap .note-header-trophies-earned {
-	display: flex;
-	flex-direction: column;
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(max(min(100%, 300px), (100% - 64px) / 3), 1fr));
+	column-gap: 32px;
 	padding: 4px 0 8px;
+}
+
+.note-header-wrap .note-header-trophies-earned > .library-grid-more {
+	grid-column: 1 / -1;
 }
 
 .note-header-wrap .note-header-trophy-item {

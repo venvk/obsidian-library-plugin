@@ -73,6 +73,18 @@ export function inventoryPage(text: string): InventoryPage | null {
 	}
 }
 
+export type InventoryKey = 'date' | 'name' | 'count' | 'type'
+export interface InventorySort { key: InventoryKey; asc: boolean }
+
+// Steam gives no dates, only its order, newest first: by date is that order or its reverse
+export function sortInventory(items: InventoryItem[], sort: InventorySort): InventoryItem[] {
+	const { key } = sort
+	if (key === 'date') return sort.asc ? [...items].reverse() : [...items]
+	const text = new Intl.Collator(undefined, { numeric: true })
+	const way = sort.asc ? 1 : -1
+	return [...items].sort((a, b) => way * (key === 'count' ? a.count - b.count : text.compare(a[key], b[key])) || text.compare(a.name, b.name))
+}
+
 // Copies of an item are one line with their number, in the order Steam lists them: newest first.
 export function inventoryItems(pages: InventoryPage[]): InventoryItem[] {
 	const out = new Map<string, InventoryItem>()
