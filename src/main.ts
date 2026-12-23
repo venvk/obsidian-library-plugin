@@ -5884,6 +5884,8 @@ export default class LibraryPlugin extends Plugin {
 	}
 
 	private async importRows(rows: ImportRow[], kind: 'anime' | 'manga'): Promise<{ created: number; updated: number }> {
+		// an empty list makes no category, nor brings back one that was deleted
+		if (rows.length === 0) return { created: 0, updated: 0 }
 		const source = kind === 'anime' ? 'anilist' : 'comics'
 		let category = kind === 'anime'
 			? this.settings.categories.find(c => c.contentType === 'anime')
