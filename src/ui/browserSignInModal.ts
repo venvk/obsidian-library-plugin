@@ -1,4 +1,4 @@
-import { App, Modal, Setting } from 'obsidian'
+import { App, Modal } from 'obsidian'
 import { tr } from '../i18n'
 
 export interface BrowserSignIn {
@@ -23,22 +23,21 @@ export class BrowserSignInModal extends Modal {
 		const { contentEl, how } = this
 		this.setTitle(how.title)
 		contentEl.createEl('p', { text: how.text })
-		const open = new Setting(contentEl)
+		const form = contentEl.createDiv({ cls: 'library-browser-sign-in' })
 		for (const [label, url] of how.pages) {
-			open.addButton(button => button.setButtonText(label).onClick(() => { window.open(url, '_blank') }))
+			form.createEl('button', { text: label }).addEventListener('click', () => { window.open(url, '_blank') })
 		}
-		const input = contentEl.createEl('input', {
+		const input = form.createEl('input', {
 			type: 'text',
-			cls: 'library-prompt-input',
 			attr: { autocomplete: 'off', autocapitalize: 'none', autocorrect: 'off', spellcheck: 'false', 'aria-label': how.title },
 		})
-		const wrong = contentEl.createEl('p', { cls: 'mod-warning', text: tr('browser.wrong') })
+		const wrong = form.createEl('p', { cls: 'mod-warning', text: tr('browser.wrong') })
 		wrong.hide()
-		new Setting(contentEl).addButton(button => button.setButtonText(tr('settings.connect')).setCta().onClick(() => {
+		form.createEl('button', { cls: 'mod-cta', text: tr('settings.connect') }).addEventListener('click', () => {
 			this.answer = how.read(input.value.trim())
 			if (this.answer) this.close()
 			else wrong.show()
-		}))
+		})
 	}
 
 	onClose(): void {

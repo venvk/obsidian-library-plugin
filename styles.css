@@ -1205,6 +1205,29 @@ sort trigger, the chosen one in the accent colour. */
 	resize: vertical;
 }
 
+/* one under another: two labels side by side do not fit a phone in most languages */
+.library-browser-sign-in {
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+}
+
+.library-browser-sign-in > button {
+	width: 100%;
+	height: auto;
+	min-height: 44px;
+	white-space: normal;
+}
+
+.library-browser-sign-in > input {
+	width: 100%;
+	min-height: 44px;
+}
+
+.library-browser-sign-in > p {
+	margin: 0;
+}
+
 /* a long address wraps instead of stretching the setting past a phone's edge */
 .library-settings .setting-item-description {
 	overflow-wrap: anywhere;
@@ -2493,6 +2516,14 @@ body.is-phone .modal .setting-item.library-settings-order-row.is-custom .setting
 
 .library-platform-row-icon.is-anilist {
 	background-color: #02a9ff;
+}
+
+.library-platform-row-icon.is-epic {
+	background-color: #2a2a2a;
+}
+
+.library-platform-row-icon.is-ea {
+	background-color: #ff4747;
 }
 
 .library-platform-row-icon.is-steam {
