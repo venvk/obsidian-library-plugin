@@ -36,8 +36,11 @@ export function codeFromRedirect(url: string): string | null {
 	return match?.[1] ? decodeURIComponent(match[1]) : null
 }
 
+// The form behind playstation.com's own Sign In button, which a phone hides in a menu.
+const PSN_HOME = encodeURIComponent('https://www.playstation.com/')
+export const PSN_SIGN_IN = 'https://web.np.playstation.com/api/session/v1/signin?redirect_uri='
+	+ encodeURIComponent(`https://io.playstation.com/central/auth/login?postSignInURL=${PSN_HOME}&cancelURL=${PSN_HOME}`)
 // Where Sony shows the session of the browser it is opened in.
-export const PSN_SIGN_IN = 'https://www.playstation.com/'
 export const PSN_SESSION = 'https://ca.account.sony.com/api/v1/ssocookie'
 
 export function psnSession(pasted: string): string | null {
