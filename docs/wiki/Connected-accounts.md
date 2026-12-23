@@ -15,10 +15,10 @@ Connect an account in Settings > Library > Connectors. Your list arrives as note
 | <img src="https://raw.githubusercontent.com/venvk/obsidian-library-plugin/main/assets/connectors/epic.svg" width="18" height="18" alt=""> Epic Games | Your library and store links | Nothing | [[Game libraries|Game-libraries]] |
 | <img src="https://raw.githubusercontent.com/venvk/obsidian-library-plugin/main/assets/connectors/ea.svg" width="18" height="18" alt=""> EA App | Games you own, playtime from local sessions | Nothing | [[Game libraries|Game-libraries]] |
 | <img src="https://raw.githubusercontent.com/venvk/obsidian-library-plugin/main/assets/connectors/boardgamegeek.svg" width="18" height="18" alt=""> BoardGameGeek | Your collection: owned, rated, wished-for and played games, with your score and number of plays | Nothing | [[Frontmatter reference|Frontmatter-reference]] |
-| <img src="https://raw.githubusercontent.com/venvk/obsidian-library-plugin/main/assets/connectors/soundcloud.svg" width="18" height="18" alt=""> SoundCloud | Albums, playlists and tracks you liked; a track on a liked album gets no note of its own. They arrive complete, without progress | Nothing | The likes are public, so once connected on desktop you can also run the import by hand on mobile. |
+| <img src="https://raw.githubusercontent.com/venvk/obsidian-library-plugin/main/assets/connectors/soundcloud.svg" width="18" height="18" alt=""> SoundCloud | Albums, playlists and tracks you liked; a track on a liked album gets no note of its own. They arrive complete, without progress | Nothing | Once connected, you can also run the import by hand on mobile. |
 | <img src="https://raw.githubusercontent.com/venvk/obsidian-library-plugin/main/assets/connectors/claude.svg" width="18" height="18" alt=""> Claude Academy, <img src="https://raw.githubusercontent.com/venvk/obsidian-library-plugin/main/assets/connectors/google.svg" width="18" height="18" alt=""> Google for Education, <img src="https://raw.githubusercontent.com/venvk/obsidian-library-plugin/main/assets/connectors/openai.svg" width="18" height="18" alt=""> OpenAI Academy | Your badges and certificates | Nothing | [[Certificates]] |
 
-No account needs a key or a developer app of your own.
+Every service connects in Obsidian on desktop. No account needs a key or a developer app of your own.
 
 ## Connect
 

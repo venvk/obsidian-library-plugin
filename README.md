@@ -44,7 +44,7 @@ Same name, different films? Add the year: `dune 1984`.
 
 ## Connect and sync
 
-Connect an account in the settings, and your lists and history arrive as notes. You sign in on desktop; your phone gets the notes when the vault syncs. Imports run once a day while the Library tab is open, most of them on desktop only. Your own scores are never overwritten, and progress never moves backwards.
+Connect an account in the settings, and your lists and history arrive as notes. You sign in to every service in Obsidian on desktop; your phone gets the notes when the vault syncs. Imports run once a day while the Library tab is open, most of them on desktop only. Your own scores are never overwritten, and progress never moves backwards.
 
 | | Services |
 | --- | --- |
