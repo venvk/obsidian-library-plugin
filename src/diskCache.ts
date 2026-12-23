@@ -5,6 +5,9 @@ const DAY = 24 * 3600000
 // What a service answered, one file per answer in the plugin's own folder: read when its block is opened, asked for
 // again after a day. Kept out of data.json, which is written whole on every change of a setting.
 export class DiskCache {
+	// writes and removals one after another: an answer on its way to disk cannot land after its account is forgotten
+	private queue: Promise<void> = Promise.resolve()
+
 	constructor(private adapter: DataAdapter, private dir: string) {}
 
 	private path(key: string): string {
@@ -33,20 +36,27 @@ export class DiskCache {
 	}
 
 	// Shows the stored answer at once and a fresh one when the stored is a day old, or `force`. False: neither exists.
-	async show<T>(key: string, valid: (data: unknown) => data is T, load: () => Promise<T | null>, show: (data: T) => void, force = false): Promise<boolean> {
+	// Once `current` says no, the account is gone: nothing is shown or stored.
+	async show<T>(key: string, valid: (data: unknown) => data is T, load: () => Promise<T | null>, show: (data: T) => void, current: () => boolean, force = false): Promise<boolean> {
 		const held = await this.read(key)
+		if (!current()) return true
 		const data = held && valid(held.data) ? held.data : null
 		if (data !== null) show(data)
 		if (held && data !== null && !force && Date.now() - held.at < DAY) return true
 		const fresh = await load()
+		if (!current()) return true
 		if (fresh === null) return data !== null
 		if (data === null || JSON.stringify(fresh) !== JSON.stringify(data)) show(fresh)
-		await this.write(key, fresh)
+		await (this.queue = this.queue.then(() => current() ? this.write(key, fresh) : undefined))
 		return true
 	}
 
 	// An account signed out takes its answers with it.
-	async forget(prefix: string): Promise<void> {
+	forget(prefix: string): Promise<void> {
+		return this.queue = this.queue.then(() => this.remove(prefix))
+	}
+
+	private async remove(prefix: string): Promise<void> {
 		try {
 			if (!await this.adapter.exists(this.dir)) return
 			const start = this.path(prefix).slice(0, -'.json'.length)

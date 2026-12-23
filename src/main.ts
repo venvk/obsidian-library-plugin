@@ -61,7 +61,7 @@ import { ANILIST_CLIENT_ID, aniListViewer, anilistAuthUrl, deleteEntry, fetchLis
 import { recommendationsFor, type Recommendation } from './recommendations'
 import { SITE_NAME, SITE_SIGN_IN, ACADEMY_SIGNED_IN, OPENAI_SIGNED_IN, BGG_SIGNED_IN, EXCEED_SIGNED_IN, bggCollection, academyBadge, academyBadges, openaiCertificates, certificatePicture, exceedCertificates, imdbHistory, netflixHistory, netflixRate, thumbOf, type NetflixEpisode, imdbRate, imdbRatingDelete, imdbSeason, imdbWatchlistAdd, imdbWatchlistRemove, netflixAddToList, netflixHideEpisodes, netflixHideViewing, seasonIndex, signedInAt, type EpisodeRating, type ImdbEcho, type WatchSite, type WatchedTitle } from './watchSites'
 import { DiskCache } from './diskCache'
-import type { InventoryApp, InventoryItem } from './steamInventory'
+import { isInventoryApps, isInventoryItems, type InventoryApp, type InventoryItem } from './steamInventory'
 import { earnedAchievements, gameAchievements, playtimeHours, steamAuthUrl, steamIdFromRedirect, steamLanguage, steamSession, type SteamSession } from './steamLibrary'
 import { MAL_CLIENT_ID, anilistIdsFor, anilistMangaIdsFor, animeIds, codeFromRedirect, deleteMalEntry, exchangeCode, fetchMalList, isExpired, makeVerifier, mangaIds, malAuthUrl, malClientPair, malIdsFor, malMangaIdsFor, malStatus, pushMalEntry, refreshTokens, type MalEntry } from './malSync'
 import { deleteKitsuEntry, externalIdsFor, fetchKitsuList, findKitsuEntry, isKitsuExpired, KITSU_SESSION_PROBE, kitsuIdsFor, kitsuPasswordGrant, kitsuRefreshGrant, kitsuStatus, kitsuViewer, pushKitsuEntry, tokensFromKitsuSession, type KitsuEntry, type KitsuTokens } from './kitsuSync'
@@ -411,6 +411,8 @@ export default class LibraryPlugin extends Plugin {
 	private diskCache: DiskCache | null = null
 	private inventoryCounts: InventoryApp[] | null = null
 	private inventoryAsked = false
+	private steamAge = 0
+	private steamWaits = false
 	private inventories = new Map<number, InventoryItem[] | null>()
 	private inventoryDrawn = new Map<number, number>()
 
@@ -4482,16 +4484,18 @@ export default class LibraryPlugin extends Plugin {
 	// A service's first account is disconnected: the next one, if there is one, takes its place. A site read through
 	// the sign-in window takes that account's sign-in into the default session with it.
 	async disconnectFirst(service: AccountService, clear: () => void): Promise<void> {
-		if (service === 'steam') this.forgetSteam(this.settings.steamId.trim())
 		await this.withAccountLock(async () => {
+			const steamId = service === 'steam' ? this.settings.steamId.trim() : ''
 			const extras = this.settings.extraAccounts[service] ?? []
 			const next = extras[0]
 			if (!next) {
 				clear()
+				await this.forgetSteam(steamId)
 				await this.saveSettings()
 				return
 			}
 			for (const key of LibraryPlugin.ACCOUNT_KEYS[service]) this.setAccountValue(key, copyValue(next.data[key]))
+			await this.forgetSteam(steamId)
 			await this.moveSignIn(accountPartition(next.id), DEFAULT_PARTITION)
 			this.settings.extraAccounts[service] = extras.slice(1)
 			await this.saveSettings()
@@ -6636,7 +6640,7 @@ export default class LibraryPlugin extends Plugin {
 		const fm = this.app.metadataCache.getFileCache(file)?.frontmatter
 		const steamId = this.settings.steamId.trim()
 		const app = fm && this.inventoryCounts?.find(a => a.appId === steamAppId(fm))
-		if (app && steamId && this.inventories.get(app.appId)) this.loadInventory(steamId, app, true)
+		if (app && steamId && !this.accountSwapping && this.inventories.get(app.appId)) this.loadInventory(steamId, app, true)
 	}
 
 	// anchors in `mod-header` (survives section re-renders); false when it fell back to a sizer child
@@ -8128,15 +8132,23 @@ export default class LibraryPlugin extends Plugin {
 			})
 		}
 		const appId = steamAppId(fm)
+		// an import is reading another account under this id: the blocks come once it is done
+		if (this.accountSwapping) {
+			if (appId > 0 && !this.steamWaits) {
+				this.steamWaits = true
+				void this.untilOneAccount().then(() => { this.steamWaits = false; if (!this.unloaded) this.refreshBanner() })
+			}
+			return
+		}
 		const steamId = this.settings.steamId.trim()
 		if (appId > 0 && steamId) {
-			this.awardsBlock(wrap, `steam:${String(appId)}`, tr('header.achievements'), () => this.steamAwards(appId), `steam-${steamId}-achievements-${String(appId)}`)
+			this.awardsBlock(wrap, `steam:${String(appId)}`, tr('header.achievements'), () => this.steamAwards(steamId, appId), `steam-${steamId}-achievements-${String(appId)}`)
 			this.inventoryBlock(wrap, steamId, appId)
 		}
 	}
 
-	private async steamAwards(appId: number): Promise<{ trophies: PsnTrophy[]; total: number } | null> {
-		return this.withSteam(async (session) => {
+	private async steamAwards(steamId: string, appId: number): Promise<{ trophies: PsnTrophy[]; total: number } | null> {
+		return this.withSteam(steamId, async (session) => {
 			const defs = await gameAchievements(appId, steamLanguage(getLanguage()))
 			const unlocks = defs ? await session.unlocks(appId) : null
 			if (!defs || !unlocks) return null
@@ -8147,18 +8159,19 @@ export default class LibraryPlugin extends Plugin {
 	private awardsBlock(wrap: HTMLElement, titleId: string, label: string, load: () => Promise<{ trophies: PsnTrophy[]; total: number } | null>, key = ''): void {
 		if (!this.trophyLists.has(titleId)) {
 			this.trophyLists.set(titleId, null)
+			const current = key.startsWith('steam-') ? this.sameSteam() : () => true
 			const show = (list: { trophies: PsnTrophy[]; total: number }): void => {
 				this.trophyLists.set(titleId, list)
 				if (list.trophies.length > 0) this.refreshBanner()
 			}
 			const valid = (data: unknown): data is { trophies: PsnTrophy[]; total: number } => Array.isArray((data as { trophies?: unknown } | null)?.trophies)
 			const fetched = key
-				? this.disk.show(`${key}-${getLanguage()}`, valid, load, show)
+				? this.disk.show(`${key}-${getLanguage()}`, valid, load, show, current)
 				: load().then(list => { if (list) show(list); return list !== null })
 			void fetched.catch((e: unknown) => {
 				console.error('Library: awards error', titleId, e)
 				return false
-			}).then(ok => { if (!ok) this.trophyLists.delete(titleId) })
+			}).then(ok => { if (!ok && current()) this.trophyLists.delete(titleId) })
 		}
 		const list = this.trophyLists.get(titleId)
 		if (!list || list.trophies.length === 0) return
@@ -8193,9 +8206,12 @@ export default class LibraryPlugin extends Plugin {
 		}
 	}
 
-	private async withSteam<T>(ask: (session: SteamSession) => Promise<T | null>): Promise<T | null> {
+	private async withSteam<T>(steamId: string, ask: (session: SteamSession) => Promise<T | null>): Promise<T | null> {
 		if (!Platform.isDesktopApp) return null
-		const session = await steamSession(this.settings.steamId.trim())
+		await this.untilOneAccount()
+		// signed out or replaced while this waited
+		if (this.settings.steamId.trim() !== steamId) return null
+		const session = await steamSession(steamId)
 		if (!session) return null
 		try {
 			return await ask(session)
@@ -8209,10 +8225,10 @@ export default class LibraryPlugin extends Plugin {
 	private inventoryBlock(wrap: HTMLElement, steamId: string, appId: number): void {
 		if (!this.inventoryAsked) {
 			this.inventoryAsked = true
-			void this.disk.show(`steam-${steamId}-inventories`, (data): data is InventoryApp[] => Array.isArray(data), () => this.withSteam(session => session.inventoryApps()), (apps) => {
+			void this.disk.show(`steam-${steamId}-inventories`, isInventoryApps, () => this.withSteam(steamId, session => session.inventoryApps()), (apps) => {
 				this.inventoryCounts = apps
 				if (apps.length > 0) this.refreshBanner()
-			}).catch((e: unknown) => { console.error('Library: Steam inventory error', e) })
+			}, this.sameSteam()).catch((e: unknown) => { console.error('Library: Steam inventory error', e) })
 		}
 		const app = this.inventoryCounts?.find(a => a.appId === appId)
 		if (!app) return
@@ -8271,15 +8287,15 @@ export default class LibraryPlugin extends Plugin {
 	private loadInventory(steamId: string, app: InventoryApp, force = false): void {
 		const { appId } = app
 		if (!this.inventories.has(appId)) this.inventories.set(appId, null)
-		const valid = (data: unknown): data is InventoryItem[] => Array.isArray(data)
-		void this.disk.show(`steam-${steamId}-inventory-${String(appId)}-${getLanguage()}`, valid, () => this.withSteam(session => session.inventory(app, steamLanguage(getLanguage()))), (items) => {
+		const current = this.sameSteam()
+		void this.disk.show(`steam-${steamId}-inventory-${String(appId)}-${getLanguage()}`, isInventoryItems, () => this.withSteam(steamId, session => session.inventory(app, steamLanguage(getLanguage()))), (items) => {
 			this.inventories.set(appId, items)
 			this.refreshBanner()
-		}, force).catch((e: unknown) => {
+		}, current, force).catch((e: unknown) => {
 			console.error('Library: Steam inventory error', appId, e)
 			return false
 		}).then(ok => {
-			if (ok) return
+			if (ok || !current()) return
 			// folded again rather than loading for ever: opening it asks once more
 			this.inventories.delete(appId)
 			this.openTrophies.delete(`inventory:${String(appId)}`)
@@ -8289,13 +8305,21 @@ export default class LibraryPlugin extends Plugin {
 	}
 
 	// a signed-out account leaves nothing on disk or on screen
-	private forgetSteam(steamId: string): void {
+	private async forgetSteam(steamId: string): Promise<void> {
+		if (!steamId) return
+		this.steamAge++
 		this.inventoryCounts = null
 		this.inventoryAsked = false
 		this.inventories.clear()
 		this.inventoryDrawn.clear()
 		for (const id of [...this.trophyLists.keys()]) if (id.startsWith('steam:')) this.trophyLists.delete(id)
-		if (steamId) void this.disk.forget(`steam-${steamId}-`)
+		await this.disk.forget(`steam-${steamId}-`)
+	}
+
+	// true until the account a load began with is signed out
+	private sameSteam(): () => boolean {
+		const age = this.steamAge
+		return () => this.steamAge === age
 	}
 
 	private watchedBox(checked: boolean, onChange: (watched: boolean) => void): HTMLElement {

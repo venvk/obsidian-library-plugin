@@ -9,6 +9,26 @@ export interface InventoryPage {
 	next: string
 }
 
+// what comes back from disk ends up in a script run on Steam's page: numbers only
+export function isInventoryApps(data: unknown): data is InventoryApp[] {
+	return Array.isArray(data) && data.every((entry: unknown) => {
+		const app = entry as Partial<InventoryApp> | null
+		return !!app && isAppId(app.appId) && typeof app.count === 'number' && Array.isArray(app.contexts) && app.contexts.every(isContext)
+	})
+}
+
+export function isInventoryItems(data: unknown): data is InventoryItem[] {
+	return Array.isArray(data) && data.every((entry: unknown) => {
+		const item = entry as Partial<InventoryItem> | null
+		return !!item && typeof item.name === 'string' && typeof item.type === 'string' && typeof item.count === 'number'
+			&& typeof item.icon === 'string' && (item.icon === '' || item.icon.startsWith(ICONS))
+	})
+}
+
+const ICONS = 'https://community.fastly.steamstatic.com/economy/image/'
+const isAppId = (value: unknown): value is number => Number.isSafeInteger(value) && Number(value) > 0
+const isContext = (value: unknown): value is string => typeof value === 'string' && /^\d+$/.test(value)
+
 // Steam hands out up to 2,000 items a request.
 const PAGE = 2000
 
@@ -35,6 +55,7 @@ export function inventoryApps(text: string): InventoryApp[] | null {
 }
 
 export function inventoryScript(steamId: string, appId: number, context: string, language: string, start: string): string {
+	if (!/^\d+$/.test(steamId) || !isAppId(appId) || !isContext(context) || !/^[a-z]+$/.test(language)) return '""'
 	const from = /^\d+$/.test(start) ? `&start_assetid=${start}` : ''
 	return `window.fetch("/inventory/${steamId}/${String(appId)}/${context}?l=${language}&count=${String(PAGE)}${from}").then(r => r.ok ? r.json() : null).then(j => {` +
 		' if (!j || !j.success) return "";' +
@@ -62,7 +83,7 @@ export function inventoryItems(pages: InventoryPage[]): InventoryItem[] {
 			const same = `${name}\n${type}\n${icon}`
 			const held = out.get(same)
 			if (held) held.count += amount
-			else out.set(same, { name, type, count: amount, icon: /^[\w-]+$/.test(icon) ? `https://community.fastly.steamstatic.com/economy/image/${icon}/96fx96f` : '' })
+			else out.set(same, { name, type, count: amount, icon: /^[\w-]+$/.test(icon) ? `${ICONS}${icon}/96fx96f` : '' })
 		}
 	}
 	return [...out.values()]
