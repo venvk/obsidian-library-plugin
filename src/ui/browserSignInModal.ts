@@ -33,10 +33,22 @@ export class BrowserSignInModal extends Modal {
 		})
 		const wrong = form.createEl('p', { cls: 'mod-warning', text: tr('browser.wrong') })
 		wrong.hide()
+		const connect = async (): Promise<void> => {
+			// nothing typed: what was copied in the browser is still in the clipboard
+			if (!input.value.trim()) input.value = await navigator.clipboard.readText().catch(() => '')
+			const pasted = input.value.trim()
+			this.answer = how.read(pasted)
+			if (this.answer) {
+				this.close()
+				return
+			}
+			// Sony's answer to a browser with no session
+			wrong.setText(tr(pasted.includes('invalid_grant') ? 'browser.signInFirst' : 'browser.wrong'))
+			wrong.show()
+			input.value = ''
+		}
 		form.createEl('button', { cls: 'mod-cta', text: tr('settings.connect') }).addEventListener('click', () => {
-			this.answer = how.read(input.value.trim())
-			if (this.answer) this.close()
-			else wrong.show()
+			void connect()
 		})
 	}
 
