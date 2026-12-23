@@ -13,6 +13,9 @@ main.js
 # Plugin settings, with sign-in tokens and keys
 data.json
 
+# Answers the plugin keeps on disk
+/cache/
+
 # macOS
 .DS_Store
 

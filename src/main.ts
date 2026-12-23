@@ -60,6 +60,8 @@ import { CoverModal } from './ui/coverModal'
 import { ANILIST_CLIENT_ID, aniListViewer, anilistAuthUrl, deleteEntry, fetchList, listStatus, pushEntry, toTenPoint, tokenFromRedirect, type AniListEntry } from './anilistSync'
 import { recommendationsFor, type Recommendation } from './recommendations'
 import { SITE_NAME, SITE_SIGN_IN, ACADEMY_SIGNED_IN, OPENAI_SIGNED_IN, BGG_SIGNED_IN, EXCEED_SIGNED_IN, bggCollection, academyBadge, academyBadges, openaiCertificates, certificatePicture, exceedCertificates, imdbHistory, netflixHistory, netflixRate, thumbOf, type NetflixEpisode, imdbRate, imdbRatingDelete, imdbSeason, imdbWatchlistAdd, imdbWatchlistRemove, netflixAddToList, netflixHideEpisodes, netflixHideViewing, seasonIndex, signedInAt, type EpisodeRating, type ImdbEcho, type WatchSite, type WatchedTitle } from './watchSites'
+import { DiskCache } from './diskCache'
+import type { InventoryApp, InventoryItem } from './steamInventory'
 import { earnedAchievements, gameAchievements, playtimeHours, steamAuthUrl, steamIdFromRedirect, steamLanguage, steamSession, type SteamSession } from './steamLibrary'
 import { MAL_CLIENT_ID, anilistIdsFor, anilistMangaIdsFor, animeIds, codeFromRedirect, deleteMalEntry, exchangeCode, fetchMalList, isExpired, makeVerifier, mangaIds, malAuthUrl, malClientPair, malIdsFor, malMangaIdsFor, malStatus, pushMalEntry, refreshTokens, type MalEntry } from './malSync'
 import { deleteKitsuEntry, externalIdsFor, fetchKitsuList, findKitsuEntry, isKitsuExpired, KITSU_SESSION_PROBE, kitsuIdsFor, kitsuPasswordGrant, kitsuRefreshGrant, kitsuStatus, kitsuViewer, pushKitsuEntry, tokensFromKitsuSession, type KitsuEntry, type KitsuTokens } from './kitsuSync'
@@ -286,6 +288,13 @@ function copyValue<T>(value: T): T {
 	return value === undefined ? value : JSON.parse(JSON.stringify(value)) as T
 }
 
+function steamAppId(fm: Record<string, unknown>): number {
+	return Number(/^steam:(\d+)$/.exec(toStr(fm['Source ID']))?.[1] ?? /store\.steampowered\.com\/app\/(\d+)/.exec(toStr(fm.URL))?.[1])
+}
+
+// how many inventory items are drawn at a time
+const INVENTORY_PAGE = 40
+
 export default class LibraryPlugin extends Plugin {
 	settings!: ILibrarySettings
 	private registry = new ProviderRegistry()
@@ -399,6 +408,15 @@ export default class LibraryPlugin extends Plugin {
 	private coverFailed = new Set<string>()
 	private trophyLists = new Map<string, { trophies: PsnTrophy[]; total: number } | null>()
 	private openTrophies = new Set<string>()
+	private diskCache: DiskCache | null = null
+	private inventoryCounts: InventoryApp[] | null = null
+	private inventoryAsked = false
+	private inventories = new Map<number, InventoryItem[] | null>()
+	private inventoryDrawn = new Map<number, number>()
+
+	private get disk(): DiskCache {
+		return this.diskCache ??= new DiskCache(this.app.vault.adapter, `${this.manifest.dir ?? `${this.app.vault.configDir}/plugins/${this.manifest.id}`}/cache`)
+	}
 	private chapterLookups = new Set<string>()
 
 	async onload(): Promise<void> {
@@ -4464,6 +4482,7 @@ export default class LibraryPlugin extends Plugin {
 	// A service's first account is disconnected: the next one, if there is one, takes its place. A site read through
 	// the sign-in window takes that account's sign-in into the default session with it.
 	async disconnectFirst(service: AccountService, clear: () => void): Promise<void> {
+		if (service === 'steam') this.forgetSteam(this.settings.steamId.trim())
 		await this.withAccountLock(async () => {
 			const extras = this.settings.extraAccounts[service] ?? []
 			const next = extras[0]
@@ -6608,7 +6627,16 @@ export default class LibraryPlugin extends Plugin {
 		this.refreshActions.set(view, view.addAction('refresh-cw', tr('cmd.refresh'), () => {
 			this.app.workspace.setActiveLeaf(view.leaf, { focus: true })
 			void this.tryRefresh(true)
+			this.refreshInventory(file)
 		}))
+	}
+
+	// the note's own update button reads an opened inventory anew, before its day is out
+	private refreshInventory(file: TFile): void {
+		const fm = this.app.metadataCache.getFileCache(file)?.frontmatter
+		const steamId = this.settings.steamId.trim()
+		const app = fm && this.inventoryCounts?.find(a => a.appId === steamAppId(fm))
+		if (app && steamId && this.inventories.get(app.appId)) this.loadInventory(steamId, app, true)
 	}
 
 	// anchors in `mod-header` (survives section re-renders); false when it fell back to a sizer child
@@ -8099,36 +8127,38 @@ export default class LibraryPlugin extends Plugin {
 				return token ? psnEarnedTrophies(token, psnId, psnLanguage(getLanguage())) : null
 			})
 		}
-		const appId = Number(/^steam:(\d+)$/.exec(toStr(fm['Source ID']))?.[1] ?? /store\.steampowered\.com\/app\/(\d+)/.exec(toStr(fm.URL))?.[1])
-		if (appId > 0 && Platform.isDesktopApp && this.settings.steamId.trim()) {
-			this.awardsBlock(wrap, `steam:${String(appId)}`, tr('header.achievements'), () => this.steamAwards(appId))
+		const appId = steamAppId(fm)
+		const steamId = this.settings.steamId.trim()
+		if (appId > 0 && steamId) {
+			this.awardsBlock(wrap, `steam:${String(appId)}`, tr('header.achievements'), () => this.steamAwards(appId), `steam-${steamId}-achievements-${String(appId)}`)
+			this.inventoryBlock(wrap, steamId, appId)
 		}
 	}
 
 	private async steamAwards(appId: number): Promise<{ trophies: PsnTrophy[]; total: number } | null> {
-		const session = await steamSession(this.settings.steamId.trim())
-		if (!session) return null
-		try {
+		return this.withSteam(async (session) => {
 			const defs = await gameAchievements(appId, steamLanguage(getLanguage()))
 			const unlocks = defs ? await session.unlocks(appId) : null
 			if (!defs || !unlocks) return null
 			return { trophies: earnedAchievements(appId, defs, unlocks), total: defs.length }
-		} finally {
-			session.close()
-		}
+		})
 	}
 
-	private awardsBlock(wrap: HTMLElement, titleId: string, label: string, load: () => Promise<{ trophies: PsnTrophy[]; total: number } | null>): void {
+	private awardsBlock(wrap: HTMLElement, titleId: string, label: string, load: () => Promise<{ trophies: PsnTrophy[]; total: number } | null>, key = ''): void {
 		if (!this.trophyLists.has(titleId)) {
 			this.trophyLists.set(titleId, null)
-			void load().catch((e: unknown) => {
-				console.error('Library: awards error', titleId, e)
-				return null
-			}).then(list => {
-				if (!list) { this.trophyLists.delete(titleId); return }
+			const show = (list: { trophies: PsnTrophy[]; total: number }): void => {
 				this.trophyLists.set(titleId, list)
 				if (list.trophies.length > 0) this.refreshBanner()
-			})
+			}
+			const valid = (data: unknown): data is { trophies: PsnTrophy[]; total: number } => Array.isArray((data as { trophies?: unknown } | null)?.trophies)
+			const fetched = key
+				? this.disk.show(`${key}-${getLanguage()}`, valid, load, show)
+				: load().then(list => { if (list) show(list); return list !== null })
+			void fetched.catch((e: unknown) => {
+				console.error('Library: awards error', titleId, e)
+				return false
+			}).then(ok => { if (!ok) this.trophyLists.delete(titleId) })
 		}
 		const list = this.trophyLists.get(titleId)
 		if (!list || list.trophies.length === 0) return
@@ -8161,6 +8191,111 @@ export default class LibraryPlugin extends Plugin {
 			side.createDiv({ text: new Date(trophy.earnedAt).toLocaleDateString(getLanguage() + '-u-nu-latn', { day: 'numeric', month: 'short', year: 'numeric' }) })
 			if (trophy.rate !== null) side.createDiv({ cls: 'note-header-trophy-rate', text: tr('header.trophyRate', { rate: formatNumber(trophy.rate) }) })
 		}
+	}
+
+	private async withSteam<T>(ask: (session: SteamSession) => Promise<T | null>): Promise<T | null> {
+		if (!Platform.isDesktopApp) return null
+		const session = await steamSession(this.settings.steamId.trim())
+		if (!session) return null
+		try {
+			return await ask(session)
+		} finally {
+			session.close()
+		}
+	}
+
+	// A Steam game with items in the account's inventory. One small answer a day tells which games have any; the
+	// items themselves are asked for when the block is opened, kept on disk and drawn as they are scrolled to.
+	private inventoryBlock(wrap: HTMLElement, steamId: string, appId: number): void {
+		if (!this.inventoryAsked) {
+			this.inventoryAsked = true
+			void this.disk.show(`steam-${steamId}-inventories`, (data): data is InventoryApp[] => Array.isArray(data), () => this.withSteam(session => session.inventoryApps()), (apps) => {
+				this.inventoryCounts = apps
+				if (apps.length > 0) this.refreshBanner()
+			}).catch((e: unknown) => { console.error('Library: Steam inventory error', e) })
+		}
+		const app = this.inventoryCounts?.find(a => a.appId === appId)
+		if (!app) return
+		const label = tr('header.inventory')
+		const id = `inventory:${String(appId)}`
+		const open = this.openTrophies.has(id)
+		const block = wrap.createDiv({ cls: 'note-header-seasons note-header-trophy-list' })
+		const row = block.createDiv({ cls: 'note-header-season' })
+		row.createDiv({ cls: 'note-header-season-name', text: label })
+		row.createDiv({ cls: 'note-header-season-episodes', text: formatNumber(app.count) })
+		const toggle = row.createEl('button', { cls: 'note-header-season-toggle clickable-icon', attr: { 'aria-label': label, 'aria-expanded': open ? 'true' : 'false' } })
+		setIcon(toggle, open ? 'chevron-up' : 'chevron-down')
+		toggle.addEventListener('click', (e) => {
+			e.preventDefault()
+			if (open) this.openTrophies.delete(id)
+			else this.openTrophies.add(id)
+			this.refreshBanner()
+		})
+		if (!open) return
+		if (!this.inventories.has(appId)) this.loadInventory(steamId, app)
+		const items = this.inventories.get(appId)
+		const box = block.createDiv({ cls: 'note-header-trophies-earned' })
+		if (!items) {
+			box.createDiv({ cls: 'note-header-trophy-detail', text: tr('collection.loading') })
+			return
+		}
+		let at = 0
+		const draw = (upTo: number): void => {
+			for (; at < Math.min(upTo, items.length); at++) {
+				const thing = items[at]
+				if (!thing) continue
+				const item = box.createDiv({ cls: 'note-header-trophy-item' })
+				if (thing.icon) item.createEl('img', { cls: 'note-header-trophy-image', attr: { src: thing.icon, alt: '', loading: 'lazy', decoding: 'async' } })
+				const text = item.createDiv({ cls: 'note-header-trophy-text' })
+				text.createDiv({ cls: 'note-header-trophy-name', text: thing.name })
+				if (thing.type) text.createDiv({ cls: 'note-header-trophy-detail', text: thing.type })
+				if (thing.count > 1) item.createDiv({ cls: 'note-header-trophy-side', text: `×${formatNumber(thing.count)}` })
+			}
+			this.inventoryDrawn.set(appId, at)
+		}
+		draw(Math.max(INVENTORY_PAGE, this.inventoryDrawn.get(appId) ?? 0))
+		if (at >= items.length) return
+		const end = box.createDiv({ cls: 'library-grid-more' })
+		const more = new IntersectionObserver((entries) => {
+			if (!end.isConnected) { more.disconnect(); return }
+			if (!entries.some(entry => entry.isIntersecting)) return
+			more.unobserve(end)
+			draw(at + INVENTORY_PAGE)
+			if (at >= items.length) { more.disconnect(); end.remove(); return }
+			box.appendChild(end)
+			more.observe(end)
+		}, { rootMargin: '400px' })
+		more.observe(end)
+	}
+
+	private loadInventory(steamId: string, app: InventoryApp, force = false): void {
+		const { appId } = app
+		if (!this.inventories.has(appId)) this.inventories.set(appId, null)
+		const valid = (data: unknown): data is InventoryItem[] => Array.isArray(data)
+		void this.disk.show(`steam-${steamId}-inventory-${String(appId)}-${getLanguage()}`, valid, () => this.withSteam(session => session.inventory(app, steamLanguage(getLanguage()))), (items) => {
+			this.inventories.set(appId, items)
+			this.refreshBanner()
+		}, force).catch((e: unknown) => {
+			console.error('Library: Steam inventory error', appId, e)
+			return false
+		}).then(ok => {
+			if (ok) return
+			// folded again rather than loading for ever: opening it asks once more
+			this.inventories.delete(appId)
+			this.openTrophies.delete(`inventory:${String(appId)}`)
+			new Notice(tr('notice.site.failed', { site: 'Steam' }))
+			this.refreshBanner()
+		})
+	}
+
+	// a signed-out account leaves nothing on disk or on screen
+	private forgetSteam(steamId: string): void {
+		this.inventoryCounts = null
+		this.inventoryAsked = false
+		this.inventories.clear()
+		this.inventoryDrawn.clear()
+		for (const id of [...this.trophyLists.keys()]) if (id.startsWith('steam:')) this.trophyLists.delete(id)
+		if (steamId) void this.disk.forget(`steam-${steamId}-`)
 	}
 
 	private watchedBox(checked: boolean, onChange: (watched: boolean) => void): HTMLElement {
