@@ -99,6 +99,8 @@ function ownedScript(steamId: string): string {
 // A hidden webview on the sign-in partition, on steamcommunity.com: it reads the profile's games page, whose
 // server-rendered data lists every owned game with playtime, and an achievements page per game.
 export async function steamSession(steamId: string): Promise<SteamSession | null> {
+	// the id comes from the settings file and ends up inside scripts
+	if (!/^7656119\d{10}$/.test(steamId)) return null
 	if (!/^7656119\d{10}$/.test(steamId)) return null
 	const win = activeDocument.win as Window & { createEl: typeof createEl }
 	const view = win.createEl('webview' as keyof HTMLElementTagNameMap, {
