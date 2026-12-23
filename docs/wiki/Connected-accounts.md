@@ -15,7 +15,7 @@ Connect an account in Settings > Library > Connectors. Your list arrives as note
 | Epic Games | Your library and store links | Nothing | [[Game libraries|Game-libraries]] |
 | EA App | Games you own, playtime from local sessions | Nothing | [[Game libraries|Game-libraries]] |
 | BoardGameGeek | Your collection: owned, rated, wished-for and played games, with your score and number of plays | Nothing | [[Frontmatter reference|Frontmatter-reference]] |
-| SoundCloud | Albums, playlists and tracks you liked; a track on a liked album gets no note of its own | Nothing | The likes are public, so once connected on desktop the import runs on mobile too. The sign-in window takes email and password; the Google, Apple and Facebook buttons do not work inside Obsidian |
+| SoundCloud | Albums, playlists and tracks you liked; a track on a liked album gets no note of its own | Nothing | The likes are public, so once connected on desktop the import runs on mobile too. |
 | Claude Academy, Google for Education, OpenAI Academy | Your badges and certificates | Nothing | [[Certificates]] |
 
 No account needs a key or a developer app of your own.

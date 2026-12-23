@@ -61,7 +61,7 @@ import { ANILIST_CLIENT_ID, aniListViewer, anilistAuthUrl, deleteEntry, fetchLis
 import { recommendationsFor, type Recommendation } from './recommendations'
 import { SITE_NAME, SITE_SIGN_IN, ACADEMY_SIGNED_IN, OPENAI_SIGNED_IN, BGG_SIGNED_IN, EXCEED_SIGNED_IN, bggCollection, academyBadge, academyBadges, openaiCertificates, certificatePicture, exceedCertificates, imdbHistory, netflixHistory, netflixRate, thumbOf, type NetflixEpisode, imdbRate, imdbRatingDelete, imdbSeason, imdbWatchlistAdd, imdbWatchlistRemove, netflixAddToList, netflixHideEpisodes, netflixHideViewing, seasonIndex, signedInAt, type EpisodeRating, type ImdbEcho, type WatchSite, type WatchedTitle } from './watchSites'
 import { DiskCache } from './diskCache'
-import { SOUNDCLOUD_FORM, SOUNDCLOUD_SIGNED_IN, SOUNDCLOUD_SIGN_IN, SOUNDCLOUD_SOURCE, soundcloudAccount, soundcloudLikes, soundcloudMeta, soundcloudSet } from './soundcloud'
+import { SOUNDCLOUD_FORM, SOUNDCLOUD_POPUP, SOUNDCLOUD_SIGNED_IN, SOUNDCLOUD_SIGN_IN, SOUNDCLOUD_SOURCE, soundcloudAccount, soundcloudLikes, soundcloudMeta, soundcloudSet } from './soundcloud'
 import { isInventoryApps, isInventoryItems, type InventoryApp, type InventoryItem } from './steamInventory'
 import { earnedAchievements, gameAchievements, playtimeHours, steamAuthUrl, steamIdFromRedirect, steamLanguage, steamSession, type SteamSession } from './steamLibrary'
 import { MAL_CLIENT_ID, anilistIdsFor, anilistMangaIdsFor, animeIds, codeFromRedirect, deleteMalEntry, exchangeCode, fetchMalList, isExpired, makeVerifier, mangaIds, malAuthUrl, malClientPair, malIdsFor, malMangaIdsFor, malStatus, pushMalEntry, refreshTokens, type MalEntry } from './malSync'
@@ -2142,7 +2142,7 @@ export default class LibraryPlugin extends Plugin {
 					resolve(user !== null)
 					if (user) void this.soundcloudImport(true)
 				})()
-			}, { title: tr('site.soundcloud.loginTitle'), extract: () => null, pageProbe: SOUNDCLOUD_SIGNED_IN, pageCss: SOUNDCLOUD_FORM }).open()
+			}, { title: tr('site.soundcloud.loginTitle'), extract: () => null, pageProbe: SOUNDCLOUD_SIGNED_IN, pageCss: SOUNDCLOUD_FORM, framePopup: SOUNDCLOUD_POPUP }).open()
 		})
 	}
 

@@ -26,6 +26,40 @@ export const SOUNDCLOUD_SIGNED_IN = `(() => {
 			.then((found) => { if (!found) setTimeout(() => { window.__librarySoundcloud = null }, 3000); return found })
 })()`
 
+// The Google, Apple and Facebook buttons fill a window they open themselves, which Obsidian does not allow. The form
+// gets a stand-in that hands the address over, marked the way SoundCloud marks a sign-in without a linked window: its
+// answer then comes back in the address of the page the cookie names.
+const FORM = 'https://secure.soundcloud.com/web-auth?'
+const BACK = 'https://secure.soundcloud.com/robots.txt'
+export const SOUNDCLOUD_POPUP = {
+	url: FORM,
+	script: `(() => {
+	if (!window.__libraryOpen) {
+		window.__libraryOpen = true
+		const take = (address) => {
+			const url = new URL(address)
+			const state = JSON.parse(atob((url.searchParams.get('state') || '').slice(2)))
+			url.searchParams.set('state', '2:' + btoa(JSON.stringify(Object.assign(state, { url: true }))))
+			document.cookie = 'new_connect_redirct_uri=${encodeURIComponent(BACK)}; path=/; domain=.soundcloud.com; secure; max-age=3600'
+			window.__libraryPopup = url.toString()
+		}
+		window.open = () => ({ closed: false, close() {}, focus() {}, location: { assign: take, replace: take, set href(address) { take(address) } } })
+	}
+	const wanted = window.__libraryPopup || ''
+	window.__libraryPopup = ''
+	return wanted
+})()`,
+	back(address: string): string | null {
+		if (!address.startsWith(`${BACK}?`)) return null
+		try {
+			const answer = JSON.parse(atob(new URL(address).searchParams.get('provider_params') ?? '')) as unknown
+			return answer && typeof answer === 'object' ? `window.webOAuthCallback && window.webOAuthCallback(${JSON.stringify(answer)})` : null
+		} catch {
+			return null
+		}
+	},
+}
+
 // what the window handed over
 export function soundcloudAccount(answer: string | null): { id: number; name: string } | null {
 	try {
