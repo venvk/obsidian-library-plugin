@@ -1205,6 +1205,11 @@ sort trigger, the chosen one in the accent colour. */
 	resize: vertical;
 }
 
+/* a long address wraps instead of stretching the setting past a phone's edge */
+.library-settings .setting-item-description {
+	overflow-wrap: anywhere;
+}
+
 /* A category's Type value and folder, unfolded under its row. */
 .library-settings-advanced-row {
 	padding-inline-start: var(--size-4-6);
@@ -1236,6 +1241,7 @@ body.is-phone .modal .setting-item.library-settings-order-row {
 
 body.is-phone .modal .setting-item.library-settings-order-row .setting-item-info {
 	flex: 1 1 0;
+	align-self: center;
 	width: auto;
 	min-width: 0;
 	margin: 0;

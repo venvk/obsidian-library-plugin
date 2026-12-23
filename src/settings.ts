@@ -124,6 +124,7 @@ export class LibrarySettingTab extends PluginSettingTab {
 	private tabStrip(el: HTMLElement, open: () => void): void {
 		el.empty();
 		el.className = "library-settings-tabs";
+		this.containerEl.addClass("library-settings");
 		for (const page of PAGES) {
 			const tab = el.createEl("button", { cls: page === this.page ? "is-active" : "" });
 			setIcon(tab.createSpan(), PAGE_ICONS[page]);
