@@ -2123,7 +2123,7 @@ export default class LibraryPlugin extends Plugin {
 		}
 	}
 
-	// The sign-in window tells whose likes to read; they are public, so the import needs no session, on a phone neither
+	// The sign-in window tells whose likes to read; they are public, so the import needs no session
 	connectSoundcloud(): Promise<boolean> {
 		if (!Platform.isDesktopApp) {
 			new Notice(tr('notice.site.desktopOnly', { site: 'SoundCloud' }))
@@ -2161,7 +2161,7 @@ export default class LibraryPlugin extends Plugin {
 	}
 
 	private async soundcloudSyncIfDue(): Promise<void> {
-		if (Date.now() - this.settings.soundcloudLastImport < 24 * 3600000) return
+		if (!Platform.isDesktopApp || Date.now() - this.settings.soundcloudLastImport < 24 * 3600000) return
 		await this.soundcloudImport(false)
 	}
 
@@ -2185,7 +2185,8 @@ export default class LibraryPlugin extends Plugin {
 				if (toStr(fm.Source) === SOUNDCLOUD_SOURCE) known.add(toStr(fm['Source ID']))
 				else if (this.kindOf(fm) === 'music') music.push(fm)
 			}
-			const since = loud ? 0 : this.settings.soundcloudLastImport - 24 * 3600000
+			// a few minutes of overlap for a clock that is off
+			const since = loud ? 0 : this.settings.soundcloudLastImport - 5 * 60000
 			const fresh = likes.filter(like => !known.has(like.sourceId) && like.at >= since)
 			const tracksToo = fresh.some(like => like.sourceId.startsWith(`${SOUNDCLOUD_SOURCE}:tracks:`))
 			const onAlbums = new Set<string>()
@@ -5352,9 +5353,8 @@ export default class LibraryPlugin extends Plugin {
 		}
 	}
 
-	// Kitsu runs the password grant only (no OAuth apps), so desktop signs in on
-	// the real site inside the auth window and the session is read back from its
-	// storage; mobile keeps the plain form: no webview there.
+	// Kitsu runs the password grant only (no OAuth apps), so you sign in on the real
+	// site inside the auth window and the session is read back from its storage.
 	connectKitsu(): Promise<boolean> {
 		if (!Platform.isDesktopApp) {
 			new Notice(tr('notice.site.desktopOnly', { site: 'Kitsu' }))
