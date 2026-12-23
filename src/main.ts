@@ -76,8 +76,9 @@ import { TraktLoginModal } from './ui/traktLoginModal'
 import { RemoteDeleteModal } from './ui/remoteDeleteModal'
 import { refreshTraktTokens, traktChanges, traktData, traktExpired, traktHistory, traktRemove, traktSend, type TraktEcho } from './trakt'
 import { airingDate, airingLabel, animeSchedules, seriesSchedule, type Airing } from './airing'
-import { cleanPsnName, exchangePsnCode, psnEarnedTrophies, psnExpired, psnLanguage, psnOwnedGames, psnPlayedGames, psnTrophyIdsFor, psnTrophySummary, psnTrophyTitles, refreshPsnTokens, type PsnOwnedGame, type PsnPlayedGame, type PsnTrophy, type PsnTrophySummary, type PsnTrophyTitle } from './psn'
+import { cleanPsnName, exchangePsnCode, PSN_SESSION, PSN_SIGN_IN, psnCodeOf, psnSession, psnEarnedTrophies, psnExpired, psnLanguage, psnOwnedGames, psnPlayedGames, psnTrophyIdsFor, psnTrophySummary, psnTrophyTitles, refreshPsnTokens, type PsnOwnedGame, type PsnPlayedGame, type PsnTrophy, type PsnTrophySummary, type PsnTrophyTitle } from './psn'
 import { PsnLoginModal, psnSilentCode } from './ui/psnLoginModal'
+import { BrowserSignInModal } from './ui/browserSignInModal'
 import { KitsuLoginModal } from './ui/kitsuLoginModal'
 import { AuthModal } from './ui/authModal'
 import { SIGNER_PROJECT, codeFromRedirect as nintendoCode, exchangeNintendoCode, nintendoAuth, nintendoPlayLog, type NintendoPlayedGame } from './nintendo'
@@ -1853,23 +1854,26 @@ export default class LibraryPlugin extends Plugin {
 	}
 
 	connectPsn(): Promise<boolean> {
-		if (!Platform.isDesktopApp) {
-			new Notice(tr('notice.psn.desktopOnly'))
-			return Promise.resolve(false)
-		}
 		return new Promise<boolean>((resolve) => {
-			new PsnLoginModal(this.app, (code) => {
+			const answered = (code: string | null): void => {
 				void (async () => {
 					const tokens = code ? await exchangePsnCode(code) : null
 					if (tokens) {
 						this.settings.psnTokens = tokens
 						await this.saveSettings()
 					}
-					if (code) new Notice(tr(tokens ? 'notice.psn.connected' : 'notice.psn.failed'))
+					if (code !== null) new Notice(tr(tokens ? 'notice.psn.connected' : 'notice.psn.failed'))
 					resolve(tokens !== null)
 					if (tokens) void this.psnImport(true)
 				})()
-			}).open()
+			}
+			if (Platform.isDesktopApp) new PsnLoginModal(this.app, answered).open()
+			else new BrowserSignInModal(this.app, {
+				title: tr('psn.loginTitle'),
+				text: tr('browser.psn'),
+				pages: [[tr('browser.open'), PSN_SIGN_IN], [tr('browser.psnCode'), PSN_SESSION]],
+				read: psnSession,
+			}, (session) => { void (session ? psnCodeOf(session) : Promise.resolve(null)).then(code => answered(code ?? (session ? '' : null))) }).open()
 		})
 	}
 
@@ -4648,10 +4652,6 @@ export default class LibraryPlugin extends Plugin {
 
 	// Nintendo: consent first: a third-party signing service carries the requests
 	async connectNintendo(): Promise<boolean> {
-		if (!Platform.isDesktopApp) {
-			new Notice(tr('notice.nintendo.desktopOnly'))
-			return false
-		}
 		const agreed = await new Promise<boolean>((resolve) => {
 			new ConfirmModal(this.app, {
 				title: tr('nintendo.consent.title'),
@@ -4663,7 +4663,7 @@ export default class LibraryPlugin extends Plugin {
 		if (!agreed) return false
 		const auth = await nintendoAuth()
 		return new Promise<boolean>((resolve) => {
-			new AuthModal(this.app, auth.url, (code) => {
+			const answered = (code: string | null): void => {
 				void (async () => {
 					const tokens = code ? await exchangeNintendoCode(code, auth.verifier) : null
 					if (tokens) {
@@ -4675,17 +4675,20 @@ export default class LibraryPlugin extends Plugin {
 					resolve(tokens !== null)
 					if (tokens) void this.nintendoImport(true)
 				})()
-			}, { title: tr('nintendo.loginTitle'), extract: nintendoCode, userAgent: PHONE_AGENT }).open()
+			}
+			if (Platform.isDesktopApp) new AuthModal(this.app, auth.url, answered, { title: tr('nintendo.loginTitle'), extract: nintendoCode, userAgent: PHONE_AGENT }).open()
+			else new BrowserSignInModal(this.app, {
+				title: tr('nintendo.loginTitle'),
+				text: tr('browser.nintendo'),
+				pages: [[tr('browser.open'), auth.url]],
+				read: nintendoCode,
+			}, answered).open()
 		})
 	}
 
 	connectEpic(): Promise<boolean> {
-		if (!Platform.isDesktopApp) {
-			new Notice(tr('notice.epic.desktopOnly'))
-			return Promise.resolve(false)
-		}
 		return new Promise<boolean>((resolve) => {
-			new AuthModal(this.app, epicAuthUrl(), (code) => {
+			const answered = (code: string | null): void => {
 				void (async () => {
 					const tokens = code ? await exchangeEpicCode(code) : null
 					if (tokens) {
@@ -4696,11 +4699,18 @@ export default class LibraryPlugin extends Plugin {
 					resolve(tokens !== null)
 					if (tokens) void this.epicImport(true)
 				})()
-			}, {
+			}
+			if (Platform.isDesktopApp) new AuthModal(this.app, epicAuthUrl(), answered, {
 				title: tr('epic.loginTitle'),
 				extract: codeFromEpicRedirect,
 				pageProbe: EPIC_AUTH_PROBE,
 			}).open()
+			else new BrowserSignInModal(this.app, {
+				title: tr('epic.loginTitle'),
+				text: tr('browser.epic'),
+				pages: [[tr('browser.open'), epicAuthUrl()]],
+				read: codeFromEpicRedirect,
+			}, answered).open()
 		})
 	}
 
@@ -4864,7 +4874,6 @@ export default class LibraryPlugin extends Plugin {
 			if (loud) new Notice(tr('notice.epic.importing'))
 			return
 		}
-		if (!Platform.isDesktopApp) { new Notice(tr('notice.epic.desktopOnly')); return }
 		if (!this.settings.epicTokens) { new Notice(tr('notice.epic.notConnected')); return }
 		const token = await this.epicToken()
 		if (!token) { if (loud) new Notice(tr('notice.epic.failed')); return }

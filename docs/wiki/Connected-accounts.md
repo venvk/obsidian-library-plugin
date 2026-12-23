@@ -26,7 +26,9 @@ Press Connect next to the service. On desktop, a sign-in window opens inside Obs
 
 - On mobile, AniList and MyAnimeList open your browser and ask you to paste back the address it lands on, and Kitsu asks for your email or username and password. Kitsu gets them directly; Library keeps only the sign-in token Kitsu returns.
 - Trakt shows a code to enter on trakt.tv, so it connects on mobile too.
-- IMDb, Netflix, YouTube, PlayStation, Steam, Nintendo, Epic Games, EA App, and BoardGameGeek connect only in Obsidian on desktop, and their imports run there.
+- PlayStation, Nintendo, and Epic Games open your browser on mobile too. Copy what the page shows (on Nintendo, the link under the red button) and paste it into Library. The import starts right away; the daily one runs on desktop, so two devices never add the same game twice.
+- What PlayStation shows is your signed-in session: paste it only into Library, which uses it once and does not keep it.
+- IMDb, Netflix, YouTube, Steam, EA App, and BoardGameGeek connect only in Obsidian on desktop, and their imports run there.
 - Nintendo asks first, because its requests pass through a third-party signing service; see [[Game libraries|Game-libraries#nintendo-switch]].
 
 ## When it syncs

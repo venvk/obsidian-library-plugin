@@ -57,7 +57,7 @@ Nintendo accepts requests only from its own app, so they pass through a third-pa
 | `myanimelist.net`, `api.myanimelist.net`, `api-cdn.myanimelist.net` | Anime and manga search, sign-in, import, sync | Search text; token, progress, status, score |
 | `api.bgm.tv`, `bgm.tv`, `lain.bgm.tv` | Anime, manga and games from Bangumi, for a Chinese or Japanese search or interface | Search text or id |
 | `kitsu.io`, `kitsu.app` | Anime search, sign-in, import, sync | Search text; token, progress, status, score |
-| `ca.account.sony.com`, `my.account.sony.com`, `m.np.playstation.com`, `web.np.playstation.com`, `image.api.playstation.com`, `psnobj.prod.dl.playstation.net` | PlayStation sign-in, games, trophies, covers | Token |
+| `www.playstation.com`, `ca.account.sony.com`, `my.account.sony.com`, `m.np.playstation.com`, `web.np.playstation.com`, `image.api.playstation.com`, `psnobj.prod.dl.playstation.net` | PlayStation sign-in, games, trophies, covers | Token |
 | `accounts.nintendo.com`, `api.accounts.nintendo.com`, `api-lp1.znc.srv.nintendo.net`, `atum-img-lp1.cdn.nintendo.net` | Nintendo sign-in, play activity, covers | Session token |
 | `www.epicgames.com`, `account-public-service-prod03.ol.epicgames.com`, `library-service.live.use1a.on.epicgames.com`, `catalog-public-service-prod06.ol.epicgames.com`, `store.epicgames.com` | Epic Games sign-in and library import | Token |
 | `accounts.ea.com`, `www.ea.com`, `gateway.ea.com`, `service-aggregation-layer.juno.ea.com` | EA App sign-in and library import | Token |
