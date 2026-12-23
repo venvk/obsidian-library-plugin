@@ -6,6 +6,7 @@ import { gamesFromPage, steamStats, unlocksFromPage, type SteamSession } from '.
 const AUTH = 'https://api.steampowered.com/IAuthenticationService'
 const WEB = 'https://steamcommunity.com'
 const DEVICE = 'Library for Obsidian'
+const OWN = 'library-steam-secrets'
 // Steam serves a phone another layout, without the data the import reads.
 const USER_AGENT = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36'
 
@@ -81,29 +82,43 @@ export class SteamPhone {
 
 	constructor(private app: App) {}
 
+	// A phone keeps one secret storage for all its vaults, so each vault remembers which secrets are its own.
+	private own(): Record<string, string> {
+		return (this.app.loadLocalStorage(OWN) as Record<string, string> | null) ?? {}
+	}
+
 	private refreshOf(steamId: string): string {
-		if (requireApiVersion('1.11.4')) return this.app.secretStorage.getSecret(`library-steam-${steamId}`) ?? ''
+		const secret = this.own()[steamId]
+		if (secret && requireApiVersion('1.11.4')) return this.app.secretStorage.getSecret(secret) ?? ''
 		return ''
 	}
 
 	has(steamId: string): boolean {
-		return steamId !== '' && this.refreshOf(steamId) !== ''
-	}
-
-	private store(steamId: string, refresh: string): void {
-		this.access.delete(steamId)
-		if (requireApiVersion('1.11.4')) this.app.secretStorage.setSecret(`library-steam-${steamId}`, refresh)
+		return this.refreshOf(steamId) !== ''
 	}
 
 	keep(account: SteamPhoneAccount): void {
-		this.store(account.steamId, account.refresh)
+		if (!requireApiVersion('1.11.4')) return
+		const own = this.own()
+		const secret = own[account.steamId] ?? `library-steam-${Math.random().toString(36).slice(2, 10)}`
+		this.access.delete(account.steamId)
+		this.app.secretStorage.setSecret(secret, account.refresh)
+		this.app.saveLocalStorage(OWN, { ...own, [account.steamId]: secret })
 	}
 
 	async forget(steamId: string): Promise<void> {
+		const { [steamId]: secret, ...rest } = this.own()
+		if (!secret) return
 		const refresh = this.refreshOf(steamId)
-		if (!refresh) return
-		this.store(steamId, '')
-		await ask('RevokeToken', { token: refresh, revoke_action: 1 })
+		this.access.delete(steamId)
+		if (requireApiVersion('1.11.4')) this.app.secretStorage.setSecret(secret, '')
+		this.app.saveLocalStorage(OWN, Object.keys(rest).length > 0 ? rest : null)
+		if (refresh) await ask('RevokeToken', { token: refresh, revoke_action: 1 })
+	}
+
+	// An account disconnected on another device, or removed from the list, takes its sign-in here with it.
+	async forgetOthers(connected: string[]): Promise<void> {
+		for (const steamId of Object.keys(this.own())) if (!connected.includes(steamId)) await this.forget(steamId)
 	}
 
 	private async token(steamId: string): Promise<string> {

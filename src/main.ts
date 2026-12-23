@@ -502,6 +502,7 @@ export default class LibraryPlugin extends Plugin {
 		this.registerEvent(this.app.workspace.on('layout-change', () => { banner() }))
 		this.app.workspace.onLayoutReady(() => {
 			if (this.unloaded) return
+			this.dropSteamSignIns()
 			for (const file of this.app.vault.getMarkdownFiles()) {
 				this.trackNft(file)
 				this.trackGame(file)
@@ -871,6 +872,7 @@ export default class LibraryPlugin extends Plugin {
 			return
 		}
 		this.keySignatures = this.apiKeySignatures()
+		this.dropSteamSignIns()
 		this.refreshViews()
 		// The open tab holds the replaced settings object: an edit there would be lost.
 		this.settingTab?.refresh()
@@ -4663,6 +4665,7 @@ export default class LibraryPlugin extends Plugin {
 		this.settings.extraAccounts[service] = (this.settings.extraAccounts[service] ?? []).filter(a => a.id !== id)
 		await this.saveSettings()
 		await this.forgetPartition(id)
+		this.dropSteamSignIns()
 	}
 
 	// an account's sign-in leaves nothing behind once it is removed
@@ -8460,7 +8463,15 @@ export default class LibraryPlugin extends Plugin {
 		this.inventoryDrawn.clear()
 		for (const id of [...this.trophyLists.keys()]) if (id.startsWith('steam:')) this.trophyLists.delete(id)
 		await this.disk.forget(`steam-${steamId}-`)
-		await this.steamPhone.forget(steamId)
+		this.dropSteamSignIns()
+	}
+
+	// Behind the lock: an account being read or added stands in for the first one until it is done.
+	private dropSteamSignIns(): void {
+		void this.withAccountLock(() => this.steamPhone.forgetOthers([
+			this.settings.steamId.trim(),
+			...(this.settings.extraAccounts.steam ?? []).map(a => toStr(a.data.steamId).trim()),
+		])).catch((e: unknown) => { console.error('Library: Steam sign-out error', e) })
 	}
 
 	// true until the account a load began with is signed out
