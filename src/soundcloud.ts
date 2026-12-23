@@ -135,7 +135,8 @@ export function soundcloudMeta(thing: SoundcloudThing, tracks: string[] = []): N
 	if (thing.permalink_url?.startsWith('https://soundcloud.com/')) fields.URL = thing.permalink_url
 	if (tracks.length > 1) fields.Tracks = tracks.map(title => ({ title }))
 	if (length > 0) fields.Runtime = Math.max(1, Math.round(length / 60000))
-	return { fields, progressTotal: thing.track_count || 1, imdbId: null }
+	// a like is something already listened to: complete from the start, nothing to count
+	return { fields, progressTotal: null, imdbId: null }
 }
 
 let clientId = ''

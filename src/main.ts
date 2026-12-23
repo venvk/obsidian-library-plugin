@@ -1195,7 +1195,7 @@ export default class LibraryPlugin extends Plugin {
 		await this.app.fileManager.processFrontMatter(file, (fm) => {
 			Object.assign(fm, {
 				Type: category.typeValue,
-				...(tracking && tracking !== 'watched' ? { Progress: meta.progressTotal ? `0/${String(meta.progressTotal)}` : '' } : {}),
+				...(tracking && tracking !== 'watched' && source !== SOUNDCLOUD_SOURCE ? { Progress: meta.progressTotal ? `0/${String(meta.progressTotal)}` : '' } : {}),
 				...(category.contentType === 'certificate' ? { Favorite: false } : { 'My Rating': null }),
 				...(tracking && tracking !== 'progress' ? { Complete: false } : {}),
 				...(category.contentType === 'collectible' ? { Count: 1 } : {}),
@@ -2198,7 +2198,7 @@ export default class LibraryPlugin extends Plugin {
 				// the same record found through the search is in the library already
 				if (!name || music.some(fm => sameTitle(toStr(fm.Name), name) && sameTitle(linkLabel(toStrArray(fm.Creator)[0] ?? ''), artist))) return
 				category = category ?? await this.categoryFor('music')
-				await this.newNote(category, SOUNDCLOUD_SOURCE, sourceId, name, meta)
+				await this.newNote(category, SOUNDCLOUD_SOURCE, sourceId, name, meta, { Complete: true })
 				known.add(sourceId)
 				created++
 			}
