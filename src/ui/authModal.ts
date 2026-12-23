@@ -26,6 +26,8 @@ export interface AuthModalOptions {
 	pageProbe?: string
 	// A sign-in that hops through another site's sign-in (Claude's) opens each popup in the sign-in window itself
 	popupsInPlace?: boolean
+	// styles for a page laid out wider than the window
+	pageCss?: string
 }
 
 interface ElectronBrowserWindow {
@@ -173,6 +175,7 @@ export class AuthModal extends Modal {
 
 		// Electron 30+ catches guest popups through setWindowOpenHandler.
 		view.addEventListener('dom-ready', () => {
+			if (this.opts.pageCss) void (view as unknown as { insertCSS?: (css: string) => Promise<string> }).insertCSS?.(this.opts.pageCss).catch(() => { /* the page moved on */ })
 			try {
 				const guestEl = view as unknown as { getWebContentsId?: () => number }
 				if (typeof guestEl.getWebContentsId !== 'function') return

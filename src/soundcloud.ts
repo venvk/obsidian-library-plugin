@@ -10,6 +10,10 @@ const API = 'https://api-v2.soundcloud.com'
 // The sign-in window is done once the site has its session: the page itself asks who signed in and hands over the id
 // and the name. The session stays in the window, the plugin never sees it.
 export const SOUNDCLOUD_SIGN_IN = 'https://soundcloud.com/signin'
+// the page is never narrower than a desktop's: its sign-in form, a frame of its own, takes the whole window instead
+export const SOUNDCLOUD_FORM = `.webAuthContainerWrapper, .webAuthContainerWrapper > iframe {
+	position: fixed !important; inset: 0 !important; width: 100vw !important; height: 100vh !important; max-width: none !important; margin: 0 !important;
+	transform: none !important; translate: none !important; animation: none !important; transition: none !important; z-index: 9999 !important }`
 export const SOUNDCLOUD_SIGNED_IN = `(() => {
 	if (location.hostname !== 'soundcloud.com' || document.readyState !== 'complete') return ''
 	const token = /(?:^|; )oauth_token=([^;]+)/.exec(document.cookie)
