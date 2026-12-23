@@ -511,6 +511,11 @@ export class LibrarySettingTab extends PluginSettingTab {
 			},
 			{
 				page: "connectors",
+				heading: tr("settings.default.music"),
+				rows: [{ name: "SoundCloud", desc: tr("settings.soundcloud.desc"), render: (row) => this.soundcloudAccount(row) }],
+			},
+			{
+				page: "connectors",
 				heading: tr("settings.default.video"),
 				rows: [
 					{ name: "YouTube", desc: tr("settings.youtube.desc"), render: (row) => this.siteAccount(row, "youtube") },
@@ -973,6 +978,42 @@ export class LibrarySettingTab extends PluginSettingTab {
 			button.onClick(async () => {
 				await this.plugin.addAccount(service);
 				this.refresh();
+			});
+		});
+	}
+
+	private soundcloudAccount(row: Setting): void {
+		const user = this.plugin.settings.soundcloudUser;
+		row.settingEl.addClass("library-platform-row");
+		const icon = createSpan({ cls: "library-platform-row-icon is-soundcloud" });
+		icon.appendChild(platformMark("soundcloud"));
+		row.nameEl.prepend(icon);
+		const status = row.nameEl.createSpan({ cls: `library-platform-status${user ? " is-connected" : ""}` });
+		status.setText(user ? user.name : tr("settings.notConnected"));
+		if (user) {
+			row.addButton((button) => {
+				button.setIcon("refresh-cw");
+				button.setTooltip(tr("cmd.updateAll"));
+				button.onClick(() => void this.plugin.soundcloudImport(true));
+			});
+		}
+		row.addButton((button) => {
+			button.setButtonText(tr(user ? "settings.disconnect" : "settings.connect"));
+			if (!user) button.setCta();
+			button.onClick(async () => {
+				if (user) {
+					this.plugin.settings.soundcloudUser = null;
+					await this.plugin.saveSettings();
+					this.refresh();
+					return;
+				}
+				new PromptModal(
+					this.app,
+					"https://soundcloud.com/…",
+					(value) => void this.plugin.connectSoundcloud(value).then(() => this.refresh()),
+					"SoundCloud",
+					tr("settings.connect"),
+				).open();
 			});
 		});
 	}

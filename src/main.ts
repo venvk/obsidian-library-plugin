@@ -61,6 +61,7 @@ import { ANILIST_CLIENT_ID, aniListViewer, anilistAuthUrl, deleteEntry, fetchLis
 import { recommendationsFor, type Recommendation } from './recommendations'
 import { SITE_NAME, SITE_SIGN_IN, ACADEMY_SIGNED_IN, OPENAI_SIGNED_IN, BGG_SIGNED_IN, EXCEED_SIGNED_IN, bggCollection, academyBadge, academyBadges, openaiCertificates, certificatePicture, exceedCertificates, imdbHistory, netflixHistory, netflixRate, thumbOf, type NetflixEpisode, imdbRate, imdbRatingDelete, imdbSeason, imdbWatchlistAdd, imdbWatchlistRemove, netflixAddToList, netflixHideEpisodes, netflixHideViewing, seasonIndex, signedInAt, type EpisodeRating, type ImdbEcho, type WatchSite, type WatchedTitle } from './watchSites'
 import { DiskCache } from './diskCache'
+import { SOUNDCLOUD_SOURCE, soundcloudLikes, soundcloudMeta, soundcloudName, soundcloudSet, soundcloudUser } from './soundcloud'
 import { isInventoryApps, isInventoryItems, type InventoryApp, type InventoryItem } from './steamInventory'
 import { earnedAchievements, gameAchievements, playtimeHours, steamAuthUrl, steamIdFromRedirect, steamLanguage, steamSession, type SteamSession } from './steamLibrary'
 import { MAL_CLIENT_ID, anilistIdsFor, anilistMangaIdsFor, animeIds, codeFromRedirect, deleteMalEntry, exchangeCode, fetchMalList, isExpired, makeVerifier, mangaIds, malAuthUrl, malClientPair, malIdsFor, malMangaIdsFor, malStatus, pushMalEntry, refreshTokens, type MalEntry } from './malSync'
@@ -318,6 +319,7 @@ export default class LibraryPlugin extends Plugin {
 	private lookingUp = false
 	private psnImporting = false
 	private watchImporting = false
+	private soundcloudImporting = false
 	// YouTube's older months and missing counts, running apart from the imports
 	private youtubeBackfilling = false
 	private nftImporting = false
@@ -948,7 +950,7 @@ export default class LibraryPlugin extends Plugin {
 			() => this.airingIfDue(),
 			// MAL, AniList, Kitsu, then the game stores: each finds the notes the others wrote
 			() => this.malSyncIfDue(), () => this.anilistSyncIfDue(), () => this.kitsuSyncIfDue(),
-			() => this.psnSyncIfDue(), () => this.steamSyncIfDue(), () => this.nintendoSyncIfDue(), () => this.epicSyncIfDue(), () => this.eaSyncIfDue(),
+			() => this.psnSyncIfDue(), () => this.steamSyncIfDue(), () => this.nintendoSyncIfDue(), () => this.epicSyncIfDue(), () => this.eaSyncIfDue(), () => this.soundcloudSyncIfDue(),
 			...WATCH_SITES.map(site => () => this.watchSyncIfDue(site)),
 			() => this.traktSyncIfDue(),
 			// a first run, or a version that reads more than the notes hold, does not wait for the daily import
@@ -1653,7 +1655,7 @@ export default class LibraryPlugin extends Plugin {
 	}
 
 	private anyImporting(): boolean {
-		return this.watchImporting || this.malImporting || this.anilistImporting || this.kitsuImporting || this.gameImporting()
+		return this.watchImporting || this.soundcloudImporting || this.malImporting || this.anilistImporting || this.kitsuImporting || this.gameImporting()
 	}
 
 	private async syncNote(file: TFile): Promise<void> {
@@ -2119,6 +2121,91 @@ export default class LibraryPlugin extends Plugin {
 			if (loud || created > 0 || updated > 0) new Notice(tr('notice.site.imported', { site, created, updated }))
 		} finally {
 			this.watchImporting = false
+		}
+	}
+
+	// a profile's address or name; its likes are public, so there is nothing to sign in to
+	async connectSoundcloud(address: string): Promise<boolean> {
+		const name = soundcloudName(address)
+		const user = name ? await soundcloudUser(name).catch((e: unknown) => {
+			console.error('Library: SoundCloud error', e)
+			return null
+		}) : null
+		if (!user) {
+			new Notice(tr('notice.site.failed', { site: 'SoundCloud' }))
+			return false
+		}
+		this.settings.soundcloudUser = user
+		this.settings.soundcloudLastImport = 0
+		await this.saveSettings()
+		void this.soundcloudImport(true)
+		return true
+	}
+
+	private async soundcloudSyncIfDue(): Promise<void> {
+		if (Date.now() - this.settings.soundcloudLastImport < 24 * 3600000) return
+		await this.soundcloudImport(false)
+	}
+
+	// Liked albums, playlists and the tracks that are on none of the liked albums, a note each. The daily read adds
+	// only what was liked since the last one, so a deleted note stays deleted; asked for by hand, it reads them all.
+	async soundcloudImport(loud = false): Promise<void> {
+		const user = this.settings.soundcloudUser
+		if (!user || this.soundcloudImporting) return
+		this.soundcloudImporting = true
+		const site = 'SoundCloud'
+		const gone = (): boolean => this.unloaded || this.settings.soundcloudUser?.id !== user.id
+		try {
+			if (loud) new Notice(tr('notice.site.importing', { site }))
+			const likes = await soundcloudLikes(user.id)
+			if (!likes) throw new Error('SoundCloud gave no list of likes')
+			const known = new Set<string>()
+			const music: Record<string, unknown>[] = []
+			for (const file of this.app.vault.getMarkdownFiles()) {
+				const fm = this.app.metadataCache.getFileCache(file)?.frontmatter
+				if (!fm) continue
+				if (toStr(fm.Source) === SOUNDCLOUD_SOURCE) known.add(toStr(fm['Source ID']))
+				else if (this.kindOf(fm) === 'music') music.push(fm)
+			}
+			const since = loud ? 0 : this.settings.soundcloudLastImport - 24 * 3600000
+			const fresh = likes.filter(like => !known.has(like.sourceId) && like.at >= since)
+			const tracksToo = fresh.some(like => like.sourceId.startsWith(`${SOUNDCLOUD_SOURCE}:tracks:`))
+			const onAlbums = new Set<string>()
+			let created = 0
+			let category: ICategory | undefined
+			const add = async (sourceId: string, meta: NormalizedMetadata): Promise<void> => {
+				const name = toStr(meta.fields.Name)
+				const artist = toStrArray(meta.fields.Creator)[0] ?? ''
+				// the same record found through the search is in the library already
+				if (!name || music.some(fm => sameTitle(toStr(fm.Name), name) && sameTitle(linkLabel(toStrArray(fm.Creator)[0] ?? ''), artist))) return
+				category = category ?? await this.categoryFor('music')
+				await this.newNote(category, SOUNDCLOUD_SOURCE, sourceId, name, meta)
+				known.add(sourceId)
+				created++
+			}
+			// the albums first: their tracks get no notes of their own
+			for (const like of likes) {
+				if (!like.sourceId.startsWith(`${SOUNDCLOUD_SOURCE}:playlists:`)) continue
+				const isNew = fresh.includes(like)
+				if (!isNew && !(like.album && tracksToo)) continue
+				const set = await soundcloudSet(like.sourceId.slice(like.sourceId.lastIndexOf(':') + 1))
+				if (gone()) return
+				if (!set) continue
+				if (like.album) for (const id of set.ids) onAlbums.add(`${SOUNDCLOUD_SOURCE}:tracks:${String(id)}`)
+				if (isNew) await add(like.sourceId, soundcloudMeta(set.thing, set.titles))
+			}
+			for (const like of fresh) {
+				if (gone()) return
+				if (like.sourceId.startsWith(`${SOUNDCLOUD_SOURCE}:tracks:`) && !onAlbums.has(like.sourceId)) await add(like.sourceId, soundcloudMeta(like.thing))
+			}
+			this.settings.soundcloudLastImport = Date.now()
+			await this.saveSettings()
+			if (loud || created > 0) new Notice(tr('notice.site.imported', { site, created, updated: 0 }))
+		} catch (e) {
+			console.error('Library: SoundCloud import error', e)
+			if (loud) new Notice(tr('notice.site.failed', { site }))
+		} finally {
+			this.soundcloudImporting = false
 		}
 	}
 
@@ -5709,6 +5796,7 @@ export default class LibraryPlugin extends Plugin {
 				if (s.epicTokens) await this.epicImport(true)
 				if (s.eaTokens) await this.eaImport(true)
 			}
+			if (kind === 'music') await this.soundcloudImport(true)
 			if (kind === 'manual' && category.typeValue === VIDEO_CATEGORY && s.watchSites.youtube.connected) await this.watchImport('youtube', true)
 			if (isNftCategory(category) && walletPairs(s.nftWallets).length > 0) await this.nftImport(true)
 			if (!isNftCategory(category)) {
@@ -5732,6 +5820,7 @@ export default class LibraryPlugin extends Plugin {
 		if (this.settings.nintendoTokens) await this.nintendoImport(true)
 		if (this.settings.epicTokens) await this.epicImport(true)
 		if (this.settings.eaTokens) await this.eaImport(true)
+		await this.soundcloudImport(true)
 		for (const site of ['imdb', 'netflix', 'youtube', 'claudeacademy', 'googleedu', 'openai', 'bgg'] as const) if (this.settings.watchSites[site].connected) await this.watchImport(site, true)
 		if (walletPairs(this.settings.nftWallets).length > 0) await this.nftImport(true)
 	}
@@ -8525,6 +8614,8 @@ export default class LibraryPlugin extends Plugin {
 		}
 		if (typeof this.settings.airingChecked !== 'number') this.settings.airingChecked = 0
 		if (typeof this.settings.upNextCategory !== 'string') this.settings.upNextCategory = ''
+		if (typeof this.settings.soundcloudUser?.id !== 'number') this.settings.soundcloudUser = null
+		if (typeof this.settings.soundcloudLastImport !== 'number') this.settings.soundcloudLastImport = 0
 		if (typeof this.settings.steamLastImport !== 'number') this.settings.steamLastImport = 0
 		// earlier builds kept a field per network; now one list, sorted by what each address looks like
 		const savedWallets = this.settings.nftWallets as unknown

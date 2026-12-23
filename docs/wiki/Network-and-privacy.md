@@ -52,6 +52,7 @@ Nintendo accepts requests only from its own app, so they pass through a third-pa
 | `api.trakt.tv`, `auth.trakt.tv` | Trakt connector | Sign-in code; history, ratings and watchlist are read, scores, watched and unwatched episodes, watchlist titles and removals of deleted notes are sent |
 | `id.twitch.tv`, `api.igdb.com` | Game trailers, with Twitch keys | Twitch id and secret, game |
 | `api.deezer.com`, `cdn-images.dzcdn.net` | Music search, covers, tracks, similar albums | Album or artist |
+| `soundcloud.com`, `api-v2.soundcloud.com`, `i1.sndcdn.com` | SoundCloud likes and covers | Name of the profile you entered, album or track id |
 | `graphql.anilist.co`, `anilist.co`, `s4.anilist.co`, streaming services' image hosts | Anime, manga, air dates, sync | Title or ids; token, progress, status, score |
 | `myanimelist.net`, `api.myanimelist.net`, `api-cdn.myanimelist.net` | Anime and manga search, sign-in, import, sync | Search text; token, progress, status, score |
 | `api.bgm.tv`, `bgm.tv`, `lain.bgm.tv` | Anime, manga and games from Bangumi, for a Chinese or Japanese search or interface | Search text or id |
