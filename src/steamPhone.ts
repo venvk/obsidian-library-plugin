@@ -54,11 +54,12 @@ export async function steamApproval(): Promise<SteamApproval | null> {
 	return client && request && url ? { client, request, url, interval: Math.max(Number(answer?.interval) || 5, 2) } : null
 }
 
-// The account once approved, 'wait' until then, null when the approval is gone. Steam renews the page's address
-// while it waits, so the approval is brought up to date.
+// The account once approved, 'wait' until then or while there is no network, null when Steam dropped the approval:
+// it keeps one for under a minute unless asked about it. The page's address changes too, so it is brought up to date.
 export async function steamApproved(approval: SteamApproval): Promise<SteamPhoneAccount | 'wait' | null> {
 	const answer = await ask('PollAuthSessionStatus', { client_id: approval.client, request_id: approval.request })
-	if (!answer || Object.keys(answer).length === 0) return null
+	if (!answer) return 'wait'
+	if (Object.keys(answer).length === 0) return null
 	approval.client = text(answer.new_client_id) || approval.client
 	approval.url = approvalUrl(answer.new_challenge_url) || approval.url
 	const refresh = text(answer.refresh_token)

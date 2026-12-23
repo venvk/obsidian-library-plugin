@@ -33,25 +33,35 @@ export class SteamLoginModal extends Modal {
 			return
 		}
 		contentEl.createEl('p', { text: tr('steam.approve') })
+		let current = approval
+		let opened = false
 		new Setting(contentEl).addButton(button => button.setButtonText(tr('steam.open')).setCta().onClick(() => {
-			window.open(approval.url, '_blank')
+			opened = true
+			status.setText(tr('steam.waiting'))
+			window.open(current.url, '_blank')
 		}))
 		const status = contentEl.createEl('p', { cls: 'setting-item-description', text: tr('steam.waiting') })
-		let missed = 0
+		const next = (): void => {
+			if (!this.closed) this.timer = window.setTimeout(() => void poll(), current.interval * 1000)
+		}
+		// iOS stops Obsidian while the Steam app is open, long enough for Steam to drop the approval: a new one takes
+		// its place, so the button always opens a live page.
 		const poll = async (): Promise<void> => {
-			const answer = await steamApproved(approval)
+			const answer = await steamApproved(current)
 			if (this.closed) return
-			// one lost answer is the network waking up after the Steam app, not the end
-			missed = answer ? 0 : missed + 1
 			if (answer && answer !== 'wait') {
 				this.account = answer
 				this.close()
-			} else if (missed < 4) {
-				this.timer = window.setTimeout(() => void poll(), approval.interval * 1000)
-			} else {
-				status.setText(tr('steam.expired'))
+				return
 			}
+			if (!answer) {
+				current = await steamApproval() ?? current
+				if (this.closed) return
+				if (opened) status.setText(tr('steam.expired'))
+				opened = false
+			}
+			next()
 		}
-		this.timer = window.setTimeout(() => void poll(), approval.interval * 1000)
+		next()
 	}
 }
