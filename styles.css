@@ -1266,7 +1266,14 @@ body.is-phone .modal .setting-item.library-settings-order-row .setting-item-info
 }
 
 body.is-phone .modal .setting-item.library-settings-order-row .setting-item-control {
-	display: contents;
+	display: flex;
+	flex: 0 1 auto;
+	align-items: center;
+	gap: 6px;
+	width: auto;
+	min-width: 0;
+	margin: 0;
+	padding: 0;
 }
 
 body.is-phone .modal .setting-item.library-settings-order-row .setting-item-control > input {
@@ -1282,6 +1289,10 @@ body.is-phone .modal .setting-item.library-settings-order-row .setting-item-cont
 
 body.is-phone .modal .setting-item.library-settings-order-row.is-custom .setting-item-info {
 	display: none;
+}
+
+body.is-phone .modal .setting-item.library-settings-order-row.is-custom .setting-item-control {
+	flex: 1 1 0;
 }
 
 body.is-phone .modal .setting-item.library-settings-order-row.is-custom .setting-item-control > input,
@@ -1618,7 +1629,7 @@ body.is-phone .modal .setting-item.library-settings-order-row.is-custom .setting
 @container library (max-width: 640px) {
 	.library-stats-tops {
 		grid-template-columns: repeat(auto-fit, minmax(max(140px, (100% - 48px) / 4), 1fr));
-		column-gap: 16px;
+		gap: 20px 16px;
 	}
 
 	/* the activity grid shows as many months as fit */
@@ -2688,7 +2699,7 @@ body.is-phone .modal .setting-item.library-settings-order-row.is-custom .setting
 .note-header-wrap .note-header-trophies-earned {
 	display: grid;
 	grid-template-columns: repeat(auto-fill, minmax(max(min(100%, 300px), (100% - 64px) / 3), 1fr));
-	column-gap: 32px;
+	gap: 0 32px;
 	padding: 4px 0 8px;
 }
 
