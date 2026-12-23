@@ -96,7 +96,8 @@ export async function traktDeviceToken(device: TraktDevice): Promise<TraktTokens
 	if (Date.now() > device.expiresAt) return null
 	const { status, json } = await post<{ access_token?: string; refresh_token?: string; expires_in?: number }>(`${AUTH}/oauth/device/token`, { code: device.device, client_id: TRAKT_CLIENT_ID })
 	if (status === 200) return tokens(json)
-	return status === 400 || status === 429 ? 'wait' : null
+	// no answer (0) is a phone that cut the request while the browser was in front: the code is still good
+	return status === 0 || status === 400 || status === 429 || status >= 500 ? 'wait' : null
 }
 
 export async function refreshTraktTokens(refresh: string): Promise<TraktTokens | null> {
