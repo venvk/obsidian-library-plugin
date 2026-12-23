@@ -889,7 +889,7 @@ export class LibrarySettingTab extends PluginSettingTab {
 	}
 
 	private steamAccount(row: Setting): void {
-		const connected = this.plugin.settings.steamId.trim() !== "";
+		const connected = this.plugin.steamConnected();
 		row.settingEl.addClass("library-platform-row");
 		const icon = createSpan({ cls: "library-platform-row-icon is-steam" });
 		icon.appendChild(platformMark("steam"));
@@ -908,7 +908,7 @@ export class LibrarySettingTab extends PluginSettingTab {
 				this.refresh();
 			});
 		});
-		this.accountRows(row, "steam", this.plugin.settings.steamId.trim() !== "");
+		this.accountRows(row, "steam", connected);
 	}
 
 	private epicAccount(row: Setting): void {

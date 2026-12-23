@@ -79,6 +79,8 @@ import { airingDate, airingLabel, animeSchedules, seriesSchedule, type Airing } 
 import { cleanPsnName, exchangePsnCode, PSN_SESSION, PSN_SIGN_IN, psnCodeOf, psnSession, psnEarnedTrophies, psnExpired, psnLanguage, psnOwnedGames, psnPlayedGames, psnTrophyIdsFor, psnTrophySummary, psnTrophyTitles, refreshPsnTokens, type PsnOwnedGame, type PsnPlayedGame, type PsnTrophy, type PsnTrophySummary, type PsnTrophyTitle } from './psn'
 import { PsnLoginModal, psnSilentCode } from './ui/psnLoginModal'
 import { BrowserSignInModal } from './ui/browserSignInModal'
+import { SteamPhone } from './steamPhone'
+import { SteamLoginModal } from './ui/steamLoginModal'
 import { KitsuLoginModal } from './ui/kitsuLoginModal'
 import { AuthModal } from './ui/authModal'
 import { SIGNER_PROJECT, codeFromRedirect as nintendoCode, exchangeNintendoCode, nintendoAuth, nintendoPlayLog, type NintendoPlayedGame } from './nintendo'
@@ -414,6 +416,7 @@ export default class LibraryPlugin extends Plugin {
 	private diskCache: DiskCache | null = null
 	private inventoryCounts: InventoryApp[] | null = null
 	private inventoryAsked = false
+	private steamPhone = new SteamPhone(this.app)
 	private steamAge = 0
 	private steamWaits = false
 	private inventories = new Map<number, InventoryItem[] | null>()
@@ -1235,9 +1238,8 @@ export default class LibraryPlugin extends Plugin {
 			if (loud) new Notice(tr('notice.steam.importing'))
 			return
 		}
-		if (!Platform.isDesktopApp) { new Notice(tr('notice.steam.desktopOnly')); return }
 		const profile = this.settings.steamId.trim()
-		if (!profile) { new Notice(tr('notice.steam.notConnected')); return }
+		if (!profile || !this.steamConnected()) { new Notice(tr('notice.steam.notConnected')); return }
 		let category = this.settings.categories.find(c => c.contentType === 'game')
 		const provider = this.registry.forType('game')
 		if (!provider) return
@@ -1247,7 +1249,7 @@ export default class LibraryPlugin extends Plugin {
 		let session: SteamSession | null = null
 		try {
 			if (loud) new Notice(tr('notice.steam.importing'))
-			const steam = await steamSession(profile)
+			const steam = await this.openSteam(profile)
 			if (!steam) { if (loud) new Notice(tr('notice.steam.failed')); return }
 			session = steam
 			const games = await steam.games()
@@ -1923,12 +1925,39 @@ export default class LibraryPlugin extends Plugin {
 		})
 	}
 
-	// Steam: the window keeps the session the later import reads the library with
-	connectSteam(): Promise<boolean> {
-		if (!Platform.isDesktopApp) {
+	// The account id comes over with a synced vault, the sign-in does not: a phone has its own.
+	steamConnected(): boolean {
+		const steamId = this.settings.steamId.trim()
+		return steamId !== '' && (Platform.isDesktopApp || this.steamPhone.has(steamId))
+	}
+
+	private openSteam(steamId: string): Promise<SteamSession | null> {
+		return Platform.isDesktopApp ? steamSession(steamId) : this.steamPhone.session(steamId)
+	}
+
+	private connectSteamPhone(): Promise<boolean> {
+		if (!requireApiVersion('1.11.4')) {
 			new Notice(tr('notice.steam.desktopOnly'))
 			return Promise.resolve(false)
 		}
+		return new Promise<boolean>((resolve) => {
+			new SteamLoginModal(this.app, (account) => {
+				void (async () => {
+					if (account) {
+						this.steamPhone.keep(account)
+						this.settings.steamId = account.steamId
+						await this.saveSettings()
+					}
+					resolve(account !== null)
+					if (account) void this.steamImport(true)
+				})()
+			}).open()
+		})
+	}
+
+	// Steam: the window keeps the session the later import reads the library with
+	connectSteam(): Promise<boolean> {
+		if (!Platform.isDesktopApp) return this.connectSteamPhone()
 		return new Promise<boolean>((resolve) => {
 			new AuthModal(this.app, steamAuthUrl(), (answer) => {
 				void (async () => {
@@ -8324,11 +8353,11 @@ export default class LibraryPlugin extends Plugin {
 	}
 
 	private async withSteam<T>(steamId: string, ask: (session: SteamSession) => Promise<T | null>): Promise<T | null> {
-		if (!Platform.isDesktopApp) return null
+		if (!this.steamConnected()) return null
 		await this.untilOneAccount()
 		// signed out or replaced while this waited
 		if (this.settings.steamId.trim() !== steamId) return null
-		const session = await steamSession(steamId)
+		const session = await this.openSteam(steamId)
 		if (!session) return null
 		try {
 			return await ask(session)
@@ -8431,6 +8460,7 @@ export default class LibraryPlugin extends Plugin {
 		this.inventoryDrawn.clear()
 		for (const id of [...this.trophyLists.keys()]) if (id.startsWith('steam:')) this.trophyLists.delete(id)
 		await this.disk.forget(`steam-${steamId}-`)
+		await this.steamPhone.forget(steamId)
 	}
 
 	// true until the account a load began with is signed out
