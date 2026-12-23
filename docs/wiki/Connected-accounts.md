@@ -24,12 +24,7 @@ No account needs a key or a developer app of your own.
 
 Press Connect next to the service. On desktop, a sign-in window opens inside Obsidian with the service's own page; sign in there as you would in a browser. The window closes by itself once you are in, and the first import starts right away.
 
-- On mobile, AniList and MyAnimeList open your browser and ask you to paste back the address it lands on, and Kitsu asks for your email or username and password. Kitsu gets them directly; Library keeps only the sign-in token Kitsu returns.
-- Trakt shows a code to enter on trakt.tv, so it connects on mobile too.
-- PlayStation, Nintendo, and Epic Games open your browser on mobile too. Copy what the page shows (on Nintendo, the link under the red button) and paste it into Library. The import starts right away; the daily one runs on desktop, so two devices never add the same game twice.
-- What PlayStation shows is your signed-in session: paste it only into Library, which uses it once and does not keep it.
-- Steam on mobile asks for your account name, password, and Steam Guard code, or for an approval in the Steam app. It needs Obsidian 1.11.4 or newer. Inventories show on desktop only.
-- IMDb, Netflix, YouTube, EA App, and BoardGameGeek connect only in Obsidian on desktop, and their imports run there.
+- Sign in to every service in Obsidian on desktop. On mobile, a service you have not connected says so instead of showing Connect. The daily imports run on desktop, and the notes they add reach your phone when your vault syncs.
 - Nintendo asks first, because its requests pass through a third-party signing service; see [[Game libraries|Game-libraries#nintendo-switch]].
 
 ## When it syncs
@@ -58,8 +53,7 @@ Removing takes away the entry, its score, its progress, and its history. Netflix
 
 - Tokens, and the Steam account id, are in the plugin's settings file, `.obsidian/plugins/library/data.json` in your vault. If you sync or share your `.obsidian` folder, they go with it.
 - The sign-in window keeps its own session, cookies included, in Obsidian's storage on that computer, outside your vault. IMDb, Netflix, YouTube, and Steam are read through that session, PlayStation renews its sign-in through it, and the next Connect may skip the sign-in form.
-- On mobile, the Steam sign-in stays in Obsidian's secret storage on that device, not in your vault. Disconnect there also asks Steam to end it.
-- Your password is never stored. Only the mobile forms of Kitsu and Steam handle one, and it goes straight to that service, for Steam encrypted with Steam's own key.
+- Library never asks for your password and never stores it.
 
 ## Disconnect
 

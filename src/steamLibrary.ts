@@ -87,59 +87,13 @@ export interface SteamSession {
 	close(): void
 }
 
-// Steam's pages keep their data in one JSON element, with more JSON inside its strings.
-function pageData(html: string): unknown {
-	const raw = new DOMParser().parseFromString(html, 'text/html').getElementById('valve-ssr-data')?.textContent
-	if (!raw) return null
-	try {
-		return JSON.parse(raw) as unknown
-	} catch {
-		return null
-	}
-}
-
-// Every owned game with its playtime, out of the profile's games page.
-export function gamesFromPage(html: string): OwnedGame[] | null {
-	const data = pageData(html) as { renderContext?: { queryData?: string } } | null
-	try {
-		const { queries } = JSON.parse(data?.renderContext?.queryData ?? '') as { queries: Array<{ queryKey?: unknown; state?: { data?: unknown } }> }
-		const owned = queries.find(q => Array.isArray(q.queryKey) && q.queryKey[0] === 'OwnedGames')
-		return Array.isArray(owned?.state?.data) ? gamesFromAnswer(JSON.stringify(owned.state.data)) : null
-	} catch {
-		return null
-	}
-}
-
-// Unlock times by achievement key, out of a game's achievements page.
-export function unlocksFromPage(html: string, appId: number): Map<number, number> | null {
-	const data = pageData(html)
-	if (!data) return null
-	const out = new Map<number, number>()
-	const seen = new Set<object>()
-	const walk = (value: unknown): void => {
-		if (typeof value === 'string') {
-			if (/^[[{]/.test(value)) try { walk(JSON.parse(value)) } catch { /* text that only looks like JSON */ }
-			return
-		}
-		if (!value || typeof value !== 'object' || seen.has(value)) return
-		seen.add(value)
-		const node = value as { appid?: unknown; achievements?: unknown }
-		if (node.appid === appId && node.achievements && typeof node.achievements === 'object') {
-			for (const a of Object.values(node.achievements) as Array<{ unlocked?: unknown; unlock_time?: unknown; internal_key?: unknown } | null>) {
-				if (a?.unlocked && a.unlock_time) out.set(Number(a.internal_key), Number(a.unlock_time))
-			}
-			return
-		}
-		for (const inner of Object.values(value)) walk(inner)
-	}
-	walk(data)
-	return out
-}
-
-export async function steamStats(appId: number, unlocks: Promise<Map<number, number> | null>): Promise<SteamStats | null> {
-	const [earned, defs] = await Promise.all([unlocks, gameAchievements(appId, 'english')])
-	if (!earned || !defs || defs.length === 0) return null
-	return { achieved: Math.min(earned.size, defs.length), total: defs.length }
+function ownedScript(steamId: string): string {
+	return `window.fetch("/profiles/${steamId}/games/?tab=all").then(r => r.text()).then(t => {` +
+		' const raw = new DOMParser().parseFromString(t, "text/html").getElementById("valve-ssr-data")?.textContent;' +
+		' if (!raw) return "";' +
+		' const queries = JSON.parse(JSON.parse(raw).renderContext.queryData).queries;' +
+		' const owned = queries.find(q => Array.isArray(q.queryKey) && q.queryKey[0] === "OwnedGames");' +
+		' return owned && Array.isArray(owned.state.data) ? JSON.stringify(owned.state.data) : ""; }).catch(() => "")'
 }
 
 // A hidden webview on the sign-in partition, on steamcommunity.com: it reads the profile's games page, whose
@@ -173,26 +127,35 @@ export async function steamSession(steamId: string): Promise<SteamSession | null
 
 	// A full page load, not a fetch: it is what lets Steam renew an expired sign-in token on the way.
 	const until = Date.now() + 20000
-	let opened = ''
+	let page = ''
 	while (Date.now() < until) {
 		await new Promise<void>(resolve => { window.setTimeout(resolve, 400) })
-		opened = await read('document.readyState === "complete" ? location.pathname : ""')
-		if (opened) break
+		page = await read('document.readyState === "complete" ? location.pathname : ""')
+		if (page) break
 	}
-	if (!opened.includes('/games')) {
+	if (!page.includes('/games')) {
 		close()
 		return null
 	}
 
 	const id = encodeURIComponent(steamId)
-	const page = (path: string): Promise<string> =>
-		read(`window.fetch(${JSON.stringify(`/profiles/${id}/${path}`)}).then(r => r.ok ? r.text() : "").catch(() => "")`)
-	const unlocks = async (appId: number): Promise<Map<number, number> | null> =>
-		Number.isSafeInteger(appId) && appId > 0 ? unlocksFromPage(await page(`stats/${String(appId)}?l=english`), appId) : null
+	const unlocks = async (appId: number): Promise<Map<number, number> | null> => {
+		if (!Number.isSafeInteger(appId) || appId <= 0) return null
+		try {
+			const pairs = JSON.parse(await read(unlockScript(id, appId))) as Array<[number, number]>
+			return new Map(pairs)
+		} catch {
+			return null
+		}
+	}
 
 	return {
-		games: async () => gamesFromPage(await page('games/?tab=all')),
-		stats: (appId) => steamStats(appId, unlocks(appId)),
+		games: async () => gamesFromAnswer(await read(ownedScript(steamId))),
+		stats: async (appId: number): Promise<SteamStats | null> => {
+			const [earned, defs] = await Promise.all([unlocks(appId), gameAchievements(appId, 'english')])
+			if (!earned || !defs || defs.length === 0) return null
+			return { achieved: Math.min(earned.size, defs.length), total: defs.length }
+		},
 		unlocks,
 		inventoryApps: async () => inventoryApps(await read(inventoryAppsScript(id))),
 		inventory: async (app: InventoryApp, language: string): Promise<InventoryItem[] | null> => {
@@ -202,17 +165,35 @@ export async function steamSession(steamId: string): Promise<SteamSession | null
 				do {
 					// Steam turns away a hurried reader for hours
 					if (pages.length > 0) await new Promise<void>(resolve => { window.setTimeout(resolve, 1500) })
-					const answer = inventoryPage(await read(inventoryScript(id, app.appId, context, language, start)))
+					const page = inventoryPage(await read(inventoryScript(id, app.appId, context, language, start)))
 					// half an inventory would be stored as the whole one
-					if (!answer) return null
-					pages.push(answer)
-					start = answer.next === start ? '' : answer.next
+					if (!page) return null
+					pages.push(page)
+					start = page.next === start ? '' : page.next
 				} while (start)
 			}
 			return inventoryItems(pages)
 		},
 		close
 	}
+}
+
+// The achievements page keeps the member's unlocks in its server-rendered query
+// cache (valve-ssr-data), JSON nested in JSON strings.
+function unlockScript(id: string, appId: number): string {
+	return `window.fetch("/profiles/${id}/stats/${String(appId)}?l=english").then(r => r.text()).then(t => {` +
+		' const raw = new DOMParser().parseFromString(t, "text/html").getElementById("valve-ssr-data")?.textContent;' +
+		' if (!raw) return "";' +
+		' const out = []; const seen = new Set();' +
+		' const walk = (v) => {' +
+		'  if (typeof v === "string") { if (/^[[{]/.test(v)) { try { walk(JSON.parse(v)) } catch {} } return; }' +
+		'  if (!v || typeof v !== "object" || seen.has(v)) return; seen.add(v);' +
+		`  if (v.appid === ${String(appId)} && v.achievements && typeof v.achievements === "object") {` +
+		'   for (const a of Object.values(v.achievements)) if (a && a.unlocked && a.unlock_time) out.push([a.internal_key, a.unlock_time]);' +
+		'   return; }' +
+		'  for (const k of Object.keys(v)) walk(v[k]);' +
+		' };' +
+		' walk(JSON.parse(raw)); return JSON.stringify(out); }).catch(() => "")'
 }
 
 // Steam's own names for languages; English when Steam has none for it.

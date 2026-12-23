@@ -6,7 +6,7 @@ Your library is plain notes in your vault and opens offline. There is no telemet
 - When you open a library note, at most once in 5 minutes per note.
 - While a Library tab is open: imports from connected accounts (once a day per service, on desktop), air dates, missing covers, and new details for existing notes. With no Library tab open, nothing runs in the background.
 
-Each API key is sent only to its own service. Sign-ins happen on the service's own page, so Library only stores the token; Kitsu on mobile is the exception and gets your password directly.
+Each API key is sent only to its own service. Sign-ins happen on the service's own page, so Library only stores the token.
 
 Nintendo accepts requests only from its own app, so they pass through a third-party signing service, [nxapi-znca-api](https://github.com/samuelthomas2774/nxapi-znca-api). Library asks before you sign in.
 
@@ -57,7 +57,7 @@ Nintendo accepts requests only from its own app, so they pass through a third-pa
 | `myanimelist.net`, `api.myanimelist.net`, `api-cdn.myanimelist.net` | Anime and manga search, sign-in, import, sync | Search text; token, progress, status, score |
 | `api.bgm.tv`, `bgm.tv`, `lain.bgm.tv` | Anime, manga and games from Bangumi, for a Chinese or Japanese search or interface | Search text or id |
 | `kitsu.io`, `kitsu.app` | Anime search, sign-in, import, sync | Search text; token, progress, status, score |
-| `www.playstation.com`, `io.playstation.com`, `ca.account.sony.com`, `my.account.sony.com`, `m.np.playstation.com`, `web.np.playstation.com`, `image.api.playstation.com`, `psnobj.prod.dl.playstation.net` | PlayStation sign-in, games, trophies, covers | Token |
+| `ca.account.sony.com`, `my.account.sony.com`, `m.np.playstation.com`, `web.np.playstation.com`, `image.api.playstation.com`, `psnobj.prod.dl.playstation.net` | PlayStation sign-in, games, trophies, covers | Token |
 | `accounts.nintendo.com`, `api.accounts.nintendo.com`, `api-lp1.znc.srv.nintendo.net`, `atum-img-lp1.cdn.nintendo.net` | Nintendo sign-in, play activity, covers | Session token |
 | `www.epicgames.com`, `account-public-service-prod03.ol.epicgames.com`, `library-service.live.use1a.on.epicgames.com`, `catalog-public-service-prod06.ol.epicgames.com`, `store.epicgames.com` | Epic Games sign-in and library import | Token |
 | `accounts.ea.com`, `www.ea.com`, `gateway.ea.com`, `service-aggregation-layer.juno.ea.com` | EA App sign-in and library import | Token |

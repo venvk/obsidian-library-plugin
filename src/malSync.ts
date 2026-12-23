@@ -74,10 +74,6 @@ export function codeFromRedirect(url: string): string | null {
 	return match?.[1] ? decodeURIComponent(match[1]) : null
 }
 
-export function codeFromInput(input: string): string {
-	return codeFromRedirect(input) ?? input.trim()
-}
-
 export function malStatus(complete: boolean, watched: number): MalStatus {
 	if (complete) return 'completed'
 	if (watched > 0) return 'watching'

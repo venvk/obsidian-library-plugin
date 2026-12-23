@@ -36,36 +36,6 @@ export function codeFromRedirect(url: string): string | null {
 	return match?.[1] ? decodeURIComponent(match[1]) : null
 }
 
-// The form behind playstation.com's own Sign In button, which a phone hides in a menu.
-const PSN_HOME = encodeURIComponent('https://www.playstation.com/')
-export const PSN_SIGN_IN = 'https://web.np.playstation.com/api/session/v1/signin?redirect_uri='
-	+ encodeURIComponent(`https://io.playstation.com/central/auth/login?postSignInURL=${PSN_HOME}&cancelURL=${PSN_HOME}`)
-// Where Sony shows the session of the browser it is opened in.
-export const PSN_SESSION = 'https://ca.account.sony.com/api/v1/ssocookie'
-
-export function psnSession(pasted: string): string | null {
-	return /^(?:.*"npsso"\s*:\s*")?([A-Za-z0-9]{64})(?:"[^]*)?$/.exec(pasted)?.[1] ?? null
-}
-
-interface NativeHttp {
-	get(options: { url: string; headers: Record<string, string>; disableRedirects: boolean }): Promise<{ headers?: Record<string, string> }>
-}
-
-// The code for a session copied on a phone; the session itself is not kept. requestUrl follows redirects and
-// loses the address the code is in, so this one request goes through the app's own HTTP.
-export async function psnCodeOf(session: string): Promise<string | null> {
-	const http = (window as unknown as { Capacitor?: { Plugins?: { CapacitorHttp?: NativeHttp } } }).Capacitor?.Plugins?.CapacitorHttp
-	if (!http) return null
-	try {
-		const { headers = {} } = await http.get({ url: psnAuthUrl(), headers: { Cookie: `npsso=${session}` }, disableRedirects: true })
-		const name = Object.keys(headers).find(key => key.toLowerCase() === 'location')
-		return name ? codeFromRedirect(headers[name] ?? '') : null
-	} catch {
-		console.error('Library: PlayStation sign-in error')
-		return null
-	}
-}
-
 async function tokenRequest(fields: Record<string, string>): Promise<PsnTokens | null> {
 	const body = Object.keys(fields).map(key => `${key}=${encodeURIComponent(fields[key] ?? '')}`).join('&')
 	try {

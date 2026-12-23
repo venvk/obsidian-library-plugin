@@ -65,7 +65,7 @@ import { SOUNDCLOUD_FORM, SOUNDCLOUD_POPUP, SOUNDCLOUD_SIGNED_IN, SOUNDCLOUD_SIG
 import { isInventoryApps, isInventoryItems, type InventoryApp, type InventoryItem } from './steamInventory'
 import { earnedAchievements, gameAchievements, playtimeHours, steamAuthUrl, steamIdFromRedirect, steamLanguage, steamSession, type SteamSession } from './steamLibrary'
 import { MAL_CLIENT_ID, anilistIdsFor, anilistMangaIdsFor, animeIds, codeFromRedirect, deleteMalEntry, exchangeCode, fetchMalList, isExpired, makeVerifier, mangaIds, malAuthUrl, malClientPair, malIdsFor, malMangaIdsFor, malStatus, pushMalEntry, refreshTokens, type MalEntry } from './malSync'
-import { deleteKitsuEntry, externalIdsFor, fetchKitsuList, findKitsuEntry, isKitsuExpired, KITSU_SESSION_PROBE, kitsuIdsFor, kitsuPasswordGrant, kitsuRefreshGrant, kitsuStatus, kitsuViewer, pushKitsuEntry, tokensFromKitsuSession, type KitsuEntry, type KitsuTokens } from './kitsuSync'
+import { deleteKitsuEntry, externalIdsFor, fetchKitsuList, findKitsuEntry, isKitsuExpired, KITSU_SESSION_PROBE, kitsuIdsFor, kitsuRefreshGrant, kitsuStatus, kitsuViewer, pushKitsuEntry, tokensFromKitsuSession, type KitsuEntry, type KitsuTokens } from './kitsuSync'
 import { LibraryView, LIBRARY_VIEW_TYPE } from './view'
 import { LibraryBlock } from './libraryBlock'
 import { addLog, addReadRange, logRating, tickLabel, todayIso } from './diary'
@@ -76,12 +76,8 @@ import { TraktLoginModal } from './ui/traktLoginModal'
 import { RemoteDeleteModal } from './ui/remoteDeleteModal'
 import { refreshTraktTokens, traktChanges, traktData, traktExpired, traktHistory, traktRemove, traktSend, type TraktEcho } from './trakt'
 import { airingDate, airingLabel, animeSchedules, seriesSchedule, type Airing } from './airing'
-import { cleanPsnName, exchangePsnCode, PSN_SESSION, PSN_SIGN_IN, psnCodeOf, psnSession, psnEarnedTrophies, psnExpired, psnLanguage, psnOwnedGames, psnPlayedGames, psnTrophyIdsFor, psnTrophySummary, psnTrophyTitles, refreshPsnTokens, type PsnOwnedGame, type PsnPlayedGame, type PsnTrophy, type PsnTrophySummary, type PsnTrophyTitle } from './psn'
+import { cleanPsnName, exchangePsnCode, psnEarnedTrophies, psnExpired, psnLanguage, psnOwnedGames, psnPlayedGames, psnTrophyIdsFor, psnTrophySummary, psnTrophyTitles, refreshPsnTokens, type PsnOwnedGame, type PsnPlayedGame, type PsnTrophy, type PsnTrophySummary, type PsnTrophyTitle } from './psn'
 import { PsnLoginModal, psnSilentCode } from './ui/psnLoginModal'
-import { BrowserSignInModal } from './ui/browserSignInModal'
-import { SteamPhone } from './steamPhone'
-import { SteamLoginModal } from './ui/steamLoginModal'
-import { KitsuLoginModal } from './ui/kitsuLoginModal'
 import { AuthModal } from './ui/authModal'
 import { SIGNER_PROJECT, codeFromRedirect as nintendoCode, exchangeNintendoCode, nintendoAuth, nintendoPlayLog, type NintendoPlayedGame } from './nintendo'
 import { codeFromEpicRedirect, EPIC_AUTH_PROBE, epicAuthUrl, epicExpired, exchangeEpicCode, fetchEpicLibrary, refreshEpicTokens } from './epic'
@@ -416,7 +412,6 @@ export default class LibraryPlugin extends Plugin {
 	private diskCache: DiskCache | null = null
 	private inventoryCounts: InventoryApp[] | null = null
 	private inventoryAsked = false
-	private steamPhone = new SteamPhone(this.app)
 	private steamAge = 0
 	private steamWaits = false
 	private inventories = new Map<number, InventoryItem[] | null>()
@@ -502,7 +497,6 @@ export default class LibraryPlugin extends Plugin {
 		this.registerEvent(this.app.workspace.on('layout-change', () => { banner() }))
 		this.app.workspace.onLayoutReady(() => {
 			if (this.unloaded) return
-			this.dropSteamSignIns()
 			for (const file of this.app.vault.getMarkdownFiles()) {
 				this.trackNft(file)
 				this.trackGame(file)
@@ -872,7 +866,6 @@ export default class LibraryPlugin extends Plugin {
 			return
 		}
 		this.keySignatures = this.apiKeySignatures()
-		this.dropSteamSignIns()
 		this.refreshViews()
 		// The open tab holds the replaced settings object: an edit there would be lost.
 		this.settingTab?.refresh()
@@ -1240,8 +1233,9 @@ export default class LibraryPlugin extends Plugin {
 			if (loud) new Notice(tr('notice.steam.importing'))
 			return
 		}
+		if (!Platform.isDesktopApp) { new Notice(tr('notice.steam.desktopOnly')); return }
 		const profile = this.settings.steamId.trim()
-		if (!profile || !this.steamConnected()) { new Notice(tr('notice.steam.notConnected')); return }
+		if (!profile) { new Notice(tr('notice.steam.notConnected')); return }
 		let category = this.settings.categories.find(c => c.contentType === 'game')
 		const provider = this.registry.forType('game')
 		if (!provider) return
@@ -1251,7 +1245,7 @@ export default class LibraryPlugin extends Plugin {
 		let session: SteamSession | null = null
 		try {
 			if (loud) new Notice(tr('notice.steam.importing'))
-			const steam = await this.openSteam(profile)
+			const steam = await steamSession(profile)
 			if (!steam) { if (loud) new Notice(tr('notice.steam.failed')); return }
 			session = steam
 			const games = await steam.games()
@@ -1858,26 +1852,23 @@ export default class LibraryPlugin extends Plugin {
 	}
 
 	connectPsn(): Promise<boolean> {
+		if (!Platform.isDesktopApp) {
+			new Notice(tr('notice.psn.desktopOnly'))
+			return Promise.resolve(false)
+		}
 		return new Promise<boolean>((resolve) => {
-			const answered = (code: string | null): void => {
+			new PsnLoginModal(this.app, (code) => {
 				void (async () => {
 					const tokens = code ? await exchangePsnCode(code) : null
 					if (tokens) {
 						this.settings.psnTokens = tokens
 						await this.saveSettings()
 					}
-					if (code !== null) new Notice(tr(tokens ? 'notice.psn.connected' : 'notice.psn.failed'))
+					if (code) new Notice(tr(tokens ? 'notice.psn.connected' : 'notice.psn.failed'))
 					resolve(tokens !== null)
 					if (tokens) void this.psnImport(true)
 				})()
-			}
-			if (Platform.isDesktopApp) new PsnLoginModal(this.app, answered).open()
-			else new BrowserSignInModal(this.app, {
-				title: tr('psn.loginTitle'),
-				text: tr('browser.psn'),
-				pages: [[tr('browser.open'), PSN_SIGN_IN], [tr('browser.psnCode'), PSN_SESSION]],
-				read: psnSession,
-			}, (session) => { void (session ? psnCodeOf(session) : Promise.resolve(null)).then(code => answered(code ?? (session ? '' : null))) }).open()
+			}).open()
 		})
 	}
 
@@ -1927,39 +1918,12 @@ export default class LibraryPlugin extends Plugin {
 		})
 	}
 
-	// The account id comes over with a synced vault, the sign-in does not: a phone has its own.
-	steamConnected(): boolean {
-		const steamId = this.settings.steamId.trim()
-		return steamId !== '' && (Platform.isDesktopApp || this.steamPhone.has(steamId))
-	}
-
-	private openSteam(steamId: string): Promise<SteamSession | null> {
-		return Platform.isDesktopApp ? steamSession(steamId) : this.steamPhone.session(steamId)
-	}
-
-	private connectSteamPhone(): Promise<boolean> {
-		if (!requireApiVersion('1.11.4')) {
+	// Steam: the window keeps the session the later import reads the library with
+	connectSteam(): Promise<boolean> {
+		if (!Platform.isDesktopApp) {
 			new Notice(tr('notice.steam.desktopOnly'))
 			return Promise.resolve(false)
 		}
-		return new Promise<boolean>((resolve) => {
-			new SteamLoginModal(this.app, (account) => {
-				void (async () => {
-					if (account) {
-						this.steamPhone.keep(account)
-						this.settings.steamId = account.steamId
-						await this.saveSettings()
-					}
-					resolve(account !== null)
-					if (account) void this.steamImport(true)
-				})()
-			}).open()
-		})
-	}
-
-	// Steam: the window keeps the session the later import reads the library with
-	connectSteam(): Promise<boolean> {
-		if (!Platform.isDesktopApp) return this.connectSteamPhone()
 		return new Promise<boolean>((resolve) => {
 			new AuthModal(this.app, steamAuthUrl(), (answer) => {
 				void (async () => {
@@ -4137,6 +4101,10 @@ export default class LibraryPlugin extends Plugin {
 	}
 
 	connectTrakt(): Promise<boolean> {
+		if (!Platform.isDesktopApp) {
+			new Notice(tr('notice.site.desktopOnly', { site: 'Trakt' }))
+			return Promise.resolve(false)
+		}
 		return new Promise<boolean>((resolve) => {
 			new TraktLoginModal(this.app, (tokens) => {
 				void (async () => {
@@ -4665,7 +4633,6 @@ export default class LibraryPlugin extends Plugin {
 		this.settings.extraAccounts[service] = (this.settings.extraAccounts[service] ?? []).filter(a => a.id !== id)
 		await this.saveSettings()
 		await this.forgetPartition(id)
-		this.dropSteamSignIns()
 	}
 
 	// an account's sign-in leaves nothing behind once it is removed
@@ -4684,6 +4651,10 @@ export default class LibraryPlugin extends Plugin {
 
 	// Nintendo: consent first: a third-party signing service carries the requests
 	async connectNintendo(): Promise<boolean> {
+		if (!Platform.isDesktopApp) {
+			new Notice(tr('notice.nintendo.desktopOnly'))
+			return false
+		}
 		const agreed = await new Promise<boolean>((resolve) => {
 			new ConfirmModal(this.app, {
 				title: tr('nintendo.consent.title'),
@@ -4695,7 +4666,7 @@ export default class LibraryPlugin extends Plugin {
 		if (!agreed) return false
 		const auth = await nintendoAuth()
 		return new Promise<boolean>((resolve) => {
-			const answered = (code: string | null): void => {
+			new AuthModal(this.app, auth.url, (code) => {
 				void (async () => {
 					const tokens = code ? await exchangeNintendoCode(code, auth.verifier) : null
 					if (tokens) {
@@ -4707,20 +4678,17 @@ export default class LibraryPlugin extends Plugin {
 					resolve(tokens !== null)
 					if (tokens) void this.nintendoImport(true)
 				})()
-			}
-			if (Platform.isDesktopApp) new AuthModal(this.app, auth.url, answered, { title: tr('nintendo.loginTitle'), extract: nintendoCode, userAgent: PHONE_AGENT }).open()
-			else new BrowserSignInModal(this.app, {
-				title: tr('nintendo.loginTitle'),
-				text: tr('browser.nintendo'),
-				pages: [[tr('browser.open'), auth.url]],
-				read: nintendoCode,
-			}, answered).open()
+			}, { title: tr('nintendo.loginTitle'), extract: nintendoCode, userAgent: PHONE_AGENT }).open()
 		})
 	}
 
 	connectEpic(): Promise<boolean> {
+		if (!Platform.isDesktopApp) {
+			new Notice(tr('notice.epic.desktopOnly'))
+			return Promise.resolve(false)
+		}
 		return new Promise<boolean>((resolve) => {
-			const answered = (code: string | null): void => {
+			new AuthModal(this.app, epicAuthUrl(), (code) => {
 				void (async () => {
 					const tokens = code ? await exchangeEpicCode(code) : null
 					if (tokens) {
@@ -4731,18 +4699,11 @@ export default class LibraryPlugin extends Plugin {
 					resolve(tokens !== null)
 					if (tokens) void this.epicImport(true)
 				})()
-			}
-			if (Platform.isDesktopApp) new AuthModal(this.app, epicAuthUrl(), answered, {
+			}, {
 				title: tr('epic.loginTitle'),
 				extract: codeFromEpicRedirect,
 				pageProbe: EPIC_AUTH_PROBE,
 			}).open()
-			else new BrowserSignInModal(this.app, {
-				title: tr('epic.loginTitle'),
-				text: tr('browser.epic'),
-				pages: [[tr('browser.open'), epicAuthUrl()]],
-				read: codeFromEpicRedirect,
-			}, answered).open()
 		})
 	}
 
@@ -4906,6 +4867,7 @@ export default class LibraryPlugin extends Plugin {
 			if (loud) new Notice(tr('notice.epic.importing'))
 			return
 		}
+		if (!Platform.isDesktopApp) { new Notice(tr('notice.epic.desktopOnly')); return }
 		if (!this.settings.epicTokens) { new Notice(tr('notice.epic.notConnected')); return }
 		const token = await this.epicToken()
 		if (!token) { if (loud) new Notice(tr('notice.epic.failed')); return }
@@ -5394,36 +5356,23 @@ export default class LibraryPlugin extends Plugin {
 	// the real site inside the auth window and the session is read back from its
 	// storage; mobile keeps the plain form: no webview there.
 	connectKitsu(): Promise<boolean> {
-		if (Platform.isDesktopApp) {
-			return new Promise<boolean>((resolve) => {
-				new AuthModal(this.app, 'https://kitsu.app/', (answer) => {
-					void (async () => {
-						const tokens = answer ? tokensFromKitsuSession(answer) : null
-						if (!tokens) {
-							if (answer) new Notice(tr('notice.kitsu.connectFailed'))
-							resolve(false)
-							return
-						}
-						resolve(await this.kitsuFinishConnect(tokens))
-					})()
-				}, { title: tr('kitsu.loginTitle'), extract: () => null, pageProbe: KITSU_SESSION_PROBE }).open()
-			})
+		if (!Platform.isDesktopApp) {
+			new Notice(tr('notice.site.desktopOnly', { site: 'Kitsu' }))
+			return Promise.resolve(false)
 		}
-		return new Promise((resolve) => {
-			new KitsuLoginModal(this.app, (username, password) => {
-				void this.kitsuConnect(username, password, resolve)
-			}).open()
+		return new Promise<boolean>((resolve) => {
+			new AuthModal(this.app, 'https://kitsu.app/', (answer) => {
+				void (async () => {
+					const tokens = answer ? tokensFromKitsuSession(answer) : null
+					if (!tokens) {
+						if (answer) new Notice(tr('notice.kitsu.connectFailed'))
+						resolve(false)
+						return
+					}
+					resolve(await this.kitsuFinishConnect(tokens))
+				})()
+			}, { title: tr('kitsu.loginTitle'), extract: () => null, pageProbe: KITSU_SESSION_PROBE }).open()
 		})
-	}
-
-	private async kitsuConnect(username: string, password: string, done: (ok: boolean) => void): Promise<void> {
-		const tokens = await kitsuPasswordGrant(username, password)
-		if (!tokens) {
-			new Notice(tr('notice.kitsu.connectFailed'))
-			done(false)
-			return
-		}
-		done(await this.kitsuFinishConnect(tokens))
 	}
 
 	private async kitsuFinishConnect(tokens: KitsuTokens): Promise<boolean> {
@@ -8356,11 +8305,11 @@ export default class LibraryPlugin extends Plugin {
 	}
 
 	private async withSteam<T>(steamId: string, ask: (session: SteamSession) => Promise<T | null>): Promise<T | null> {
-		if (!this.steamConnected()) return null
+		if (!Platform.isDesktopApp) return null
 		await this.untilOneAccount()
 		// signed out or replaced while this waited
 		if (this.settings.steamId.trim() !== steamId) return null
-		const session = await this.openSteam(steamId)
+		const session = await steamSession(steamId)
 		if (!session) return null
 		try {
 			return await ask(session)
@@ -8463,15 +8412,6 @@ export default class LibraryPlugin extends Plugin {
 		this.inventoryDrawn.clear()
 		for (const id of [...this.trophyLists.keys()]) if (id.startsWith('steam:')) this.trophyLists.delete(id)
 		await this.disk.forget(`steam-${steamId}-`)
-		this.dropSteamSignIns()
-	}
-
-	// Behind the lock: an account being read or added stands in for the first one until it is done.
-	private dropSteamSignIns(): void {
-		void this.withAccountLock(() => this.steamPhone.forgetOthers([
-			this.settings.steamId.trim(),
-			...(this.settings.extraAccounts.steam ?? []).map(a => toStr(a.data.steamId).trim()),
-		])).catch((e: unknown) => { console.error('Library: Steam sign-out error', e) })
 	}
 
 	// true until the account a load began with is signed out
