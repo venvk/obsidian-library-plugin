@@ -282,3 +282,7 @@ export async function externalIdsFor(kitsuIds: number[], site: 'anilist' | 'mal'
 	}
 	return out
 }
+
+export function kitsuPasswordGrant(username: string, password: string): Promise<KitsuTokens | null> {
+	return tokenRequest({ grant_type: 'password', username, password })
+}

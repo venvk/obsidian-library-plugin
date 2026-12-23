@@ -1,4 +1,5 @@
 import {
+	Notice,
 	App,
 	Platform,
 	PluginSettingTab,
@@ -17,6 +18,9 @@ import { isTemplateFile, rankableProperties, toStr, topLabel } from "./util";
 import { isContentType, type ContentType } from "./providers/types";
 import { SITE_NAME, type WatchSite } from "./watchSites";
 import type { AccountService } from "./constants";
+import { ANILIST_CLIENT_ID, aniListViewer, anilistAuthUrl, tokenFromInput } from "./anilistSync";
+import { codeFromInput, exchangeCode, makeVerifier, malAuthUrl, malClientPair } from "./malSync";
+import { PromptModal } from "./ui/promptModal";
 import { TYPE_DEFAULTS, addCategoryTop, categoryLabel, cleanFolder, isBuiltInCategory, isDefaultTypeValue, isNftCategory, newCategory, ownCreators, sectionOrder, splitOrder, type SectionEntry } from "./categories";
 import { tr } from "./i18n";
 import { platformMark } from "./ui/platformIcons";
@@ -96,6 +100,9 @@ const SERVICE_NAME: Record<AccountService, string> = {
 	anilist: "AniList", mal: "MyAnimeList", kitsu: "Kitsu", trakt: "Trakt", psn: "PlayStation",
 	steam: "Steam", nintendo: "Nintendo", epic: "Epic Games", ea: "EA App",
 };
+
+// these sign in by a pasted code or in a form of our own, so a phone can too
+const PHONE_SIGN_IN: AccountService[] = ["anilist", "mal", "kitsu", "trakt"];
 
 export class LibrarySettingTab extends PluginSettingTab {
 	private plugin: LibraryPlugin;
@@ -741,13 +748,35 @@ export class LibrarySettingTab extends PluginSettingTab {
 				if (connected) {
 					await this.plugin.disconnectFirst("anilist", () => { this.plugin.settings.anilistToken = ""; });
 					this.refresh();
-				} else {
+				} else if (Platform.isDesktopApp) {
 					await this.plugin.connectAnilist();
 					this.refresh();
+				} else {
+					window.open(anilistAuthUrl(ANILIST_CLIENT_ID), "_blank");
+					new PromptModal(
+						this.app,
+						"https://anilist.co/api/v2/oauth/pin#access_token=…",
+						(value) => void this.anilistConnect(tokenFromInput(value)),
+						tr("modal.anilist.title"),
+						tr("settings.connect"),
+					).open();
 				}
 			});
 		});
 		this.accountRows(row, "anilist", this.plugin.settings.anilistToken.trim() !== "");
+	}
+
+	private async anilistConnect(token: string): Promise<void> {
+		const viewer = token ? await aniListViewer(token) : null;
+		if (!viewer) {
+			new Notice(tr("settings.anilist.invalidToken"));
+			return;
+		}
+		this.plugin.settings.anilistToken = token;
+		await this.plugin.saveSettings();
+		new Notice(tr("settings.anilist.connected", { name: viewer.name }));
+		this.refresh();
+		void this.plugin.anilistImport(true);
 	}
 
 	private malAccount(row: Setting): void {
@@ -765,13 +794,37 @@ export class LibrarySettingTab extends PluginSettingTab {
 				if (connected) {
 					await this.plugin.disconnectFirst("mal", () => { this.plugin.settings.malTokens = null; });
 					this.refresh();
-				} else {
+				} else if (Platform.isDesktopApp) {
 					await this.plugin.connectMal();
 					this.refresh();
+				} else {
+					const verifier = makeVerifier();
+					const { id, secret } = malClientPair(this.plugin.settings);
+					window.open(malAuthUrl(id, verifier), "_blank");
+					new PromptModal(
+						this.app,
+						"http://localhost/?code=…",
+						(value) => void this.malConnect(id, secret, codeFromInput(value), verifier),
+						tr("modal.mal.title"),
+						tr("settings.connect"),
+					).open();
 				}
 			});
 		});
 		this.accountRows(row, "mal", this.plugin.settings.malTokens !== null);
+	}
+
+	private async malConnect(id: string, secret: string, code: string, verifier: string): Promise<void> {
+		const tokens = await exchangeCode(id, secret, code, verifier);
+		if (!tokens) {
+			new Notice(tr("notice.mal.connectFailed"));
+			return;
+		}
+		this.plugin.settings.malTokens = tokens;
+		await this.plugin.saveSettings();
+		new Notice(tr("notice.mal.connected"));
+		this.refresh();
+		void this.plugin.malImport(true);
 	}
 
 	private kitsuAccount(row: Setting): void {
@@ -922,7 +975,7 @@ export class LibrarySettingTab extends PluginSettingTab {
 	}
 
 	private accountRows(row: Setting, service: AccountService, connected: boolean): void {
-		if (!connected && !Platform.isDesktopApp) this.desktopSignIn(row, SERVICE_NAME[service]);
+		if (!connected && !Platform.isDesktopApp && !PHONE_SIGN_IN.includes(service)) this.desktopSignIn(row, SERVICE_NAME[service]);
 		const extras = this.plugin.settings.extraAccounts[service] ?? [];
 		if (extras.length > 0) {
 			const list = row.descEl.createDiv({ cls: "library-extra-accounts" });

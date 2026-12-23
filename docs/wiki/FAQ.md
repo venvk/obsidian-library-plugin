@@ -46,7 +46,7 @@ When you search, refresh, sync, or share; when you open a library note, at most 
 
 ## Does it work on mobile?
 
-Yes: search, the Library tab, notes, statistics, and sharing work as on desktop. Accounts connect only on desktop, and the daily imports run there.
+Yes: search, the Library tab, notes, statistics, and sharing work as on desktop. AniList, MyAnimeList, Kitsu and Trakt connect there too; other accounts connect only on desktop, and the daily imports run there.
 
 ## Something else is wrong
 

@@ -24,7 +24,7 @@ No account needs a key or a developer app of your own.
 
 Press Connect next to the service. On desktop, a sign-in window opens inside Obsidian with the service's own page; sign in there as you would in a browser. The window closes by itself once you are in, and the first import starts right away.
 
-- Sign in to every service in Obsidian on desktop. On mobile, a service you have not connected says so instead of showing Connect. The daily imports run on desktop, and the notes they add reach your phone when your vault syncs.
+- On mobile, you can connect AniList, MyAnimeList, Kitsu and Trakt. AniList and MyAnimeList open in the browser, and you paste the code or address they end on; Kitsu asks for your name and password; Trakt gives you a code to approve. Sign in to every other service on desktop: on mobile it says so instead of showing Connect. The daily imports run on desktop, and the notes they add reach your phone when your vault syncs.
 - Nintendo asks first, because its requests pass through a third-party signing service; see [[Game libraries|Game-libraries#nintendo-switch]].
 
 ## When it syncs
