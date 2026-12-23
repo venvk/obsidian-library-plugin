@@ -73,7 +73,8 @@ const TIME_COLORS: Record<string, string> = {
 	series: 'color-mix(in srgb, var(--interactive-accent) 60%, var(--background-primary))',
 	anime: 'color-mix(in srgb, var(--interactive-accent) 30%, var(--background-primary))',
 	game: 'color-mix(in srgb, var(--interactive-accent) 80%, var(--text-normal))',
-	video: 'color-mix(in srgb, #ff0000 70%, var(--background-primary))'
+	video: 'color-mix(in srgb, #ff0000 70%, var(--background-primary))',
+	music: 'color-mix(in srgb, #10b981 80%, var(--background-primary))'
 }
 
 const AUDIOBOOK_POOL = '\u0000audiobooks'
