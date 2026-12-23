@@ -98,7 +98,7 @@ function note(text: string): Row {
 export class LibrarySettingTab extends PluginSettingTab {
 	private plugin: LibraryPlugin;
 	private expanded = new Set<ICategory>();
-	private dragging: SectionEntry | null = null;
+	private entryRows = new WeakMap<HTMLElement, SectionEntry>();
 	// the tab open
 	private page: Page = "general";
 	// Edits in progress, by starting value: notes move on blur/tab close, not per keystroke.
@@ -1136,7 +1136,6 @@ export class LibrarySettingTab extends PluginSettingTab {
 	// takes its place. Soon and Up next move like categories, while they are on.
 	private orderControls(row: Setting, entry: SectionEntry): void {
 		const settings = this.plugin.settings;
-		const shown = (e: SectionEntry): boolean => e === "@soon" ? settings.showComingSoon : e === "@upNext" ? settings.showUpNext : true;
 		const place = (moved: SectionEntry, target: SectionEntry): void => {
 			const all = sectionOrder(settings.categories, settings.soonAt, settings.upNextAt);
 			const from = all.indexOf(moved);
@@ -1153,45 +1152,82 @@ export class LibrarySettingTab extends PluginSettingTab {
 		};
 		// Obsidian 1.13 renders a row again into the same element: one handle,
 		// and handlers assigned rather than added.
+		row.settingEl.addClass("library-settings-order-row");
 		row.settingEl.querySelector(".library-settings-drag")?.remove();
-		const handle = createDiv({ cls: "library-settings-drag", attr: { draggable: "true", "aria-label": tr("settings.category.drag") } });
+		const handle = createDiv({ cls: "library-settings-drag", attr: { "aria-label": tr("settings.category.drag") } });
 		setIcon(handle, "grip-vertical");
 		row.settingEl.prepend(handle);
-		handle.addEventListener("dragstart", (event) => {
-			this.dragging = entry;
-			if (!event.dataTransfer) return;
-			event.dataTransfer.effectAllowed = "move";
-			event.dataTransfer.setDragImage(row.settingEl, 16, 16);
-		});
-		handle.addEventListener("dragend", () => { this.dragging = null; });
-		const target = (on: boolean): void => { row.settingEl.toggleClass("is-drop-target", on); };
-		row.settingEl.ondragover = (event): void => {
-			if (!this.dragging || this.dragging === entry) return;
-			event.preventDefault();
-			target(true);
+		this.entryRows.set(row.settingEl, entry);
+		// Pointer events, not drag and drop: a finger, a pen and a mouse all drag the
+		// same way. The handle moves at once, the row itself after a finger is held on it.
+		const el = row.settingEl;
+		let lifted = false;
+		const lift = (id: number, grabbedAt: number): void => {
+			const grab = grabbedAt - el.getBoundingClientRect().top;
+			let shift = 0;
+			let target: HTMLElement | null = null;
+			const aim = (next: HTMLElement | null): void => {
+				if (next === target) return;
+				target?.removeClass("is-drop-target");
+				target = next;
+				target?.addClass("is-drop-target");
+				target?.scrollIntoView({ block: "nearest" });
+			};
+			const end = (): void => {
+				aim(null);
+				lifted = false;
+				el.onpointermove = el.onpointerup = el.onpointercancel = null;
+				el.removeClass("is-dragging");
+				el.style.removeProperty("translate");
+			};
+			lifted = true;
+			el.setPointerCapture(id);
+			el.addClass("is-dragging");
+			el.onpointermove = (move): void => {
+				const under = el.doc.elementFromPoint(move.clientX, move.clientY)?.closest<HTMLElement>(".library-settings-order-row");
+				if (under && this.entryRows.has(under)) aim(under);
+				shift += move.clientY - grab - el.getBoundingClientRect().top;
+				el.style.setProperty("translate", `0 ${shift}px`);
+				// back over its own place: nothing to move
+				if (Math.abs(shift) < el.offsetHeight / 2) aim(null);
+			};
+			el.onpointerup = (): void => {
+				const to = target && this.entryRows.get(target);
+				end();
+				if (to) place(entry, to);
+			};
+			el.onpointercancel = end;
 		};
-		row.settingEl.ondragleave = (): void => target(false);
-		row.settingEl.ondrop = (event): void => {
-			event.preventDefault();
-			target(false);
-			const dragged = this.dragging;
-			this.dragging = null;
-			if (dragged) place(dragged, entry);
+		el.onpointerdown = (event): void => {
+			const on = event.target as Element;
+			if (event.button !== 0 || lifted) return;
+			if (handle.contains(on)) {
+				event.preventDefault();
+				lift(event.pointerId, event.clientY);
+				return;
+			}
+			if (event.pointerType !== "touch" || on.closest("input, select, .clickable-icon")) return;
+			const { pointerId, clientX, clientY } = event;
+			const forget = (): void => {
+				window.clearTimeout(timer);
+				el.onpointermove = el.onpointerup = el.onpointercancel = null;
+			};
+			const timer = window.setTimeout(() => lift(pointerId, clientY), 350);
+			el.onpointermove = (move): void => {
+				if (Math.hypot(move.clientX - clientX, move.clientY - clientY) > 8) forget();
+			};
+			el.onpointerup = el.onpointercancel = forget;
 		};
-		// Touch screens have no drag and drop: arrows there, past the entries that are off.
-		if (Platform.isMobile) {
-			const visible = sectionOrder(settings.categories, settings.soonAt, settings.upNextAt).filter(shown);
-			const at = visible.indexOf(entry);
-			const before = visible[at - 1];
-			const after = visible[at + 1];
-			if (before) row.addExtraButton((button) => button.setIcon("arrow-up").setTooltip(tr("settings.category.up")).onClick(() => place(entry, before)));
-			if (after) row.addExtraButton((button) => button.setIcon("arrow-down").setTooltip(tr("settings.category.down")).onClick(() => place(entry, after)));
-		}
+		// a held row must not scroll the settings under the finger
+		el.ontouchmove = (event): void => {
+			if (lifted) event.preventDefault();
+		};
 	}
 
 	private categoryControls(row: Setting, cat: ICategory, label: () => string): void {
 		const settings = this.plugin.settings;
 		const builtIn = isBuiltInCategory(cat);
+		row.settingEl.toggleClass("is-custom", !builtIn);
 		if (builtIn) this.folderInput(row, cat);
 		if (!builtIn) row.addText((text) =>
 			text
