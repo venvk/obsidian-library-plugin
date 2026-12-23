@@ -1001,19 +1001,9 @@ export class LibrarySettingTab extends PluginSettingTab {
 			button.setButtonText(tr(user ? "settings.disconnect" : "settings.connect"));
 			if (!user) button.setCta();
 			button.onClick(async () => {
-				if (user) {
-					this.plugin.settings.soundcloudUser = null;
-					await this.plugin.saveSettings();
-					this.refresh();
-					return;
-				}
-				new PromptModal(
-					this.app,
-					"https://soundcloud.com/…",
-					(value) => void this.plugin.connectSoundcloud(value).then(() => this.refresh()),
-					"SoundCloud",
-					tr("settings.connect"),
-				).open();
+				if (user) await this.plugin.disconnectSoundcloud();
+				else await this.plugin.connectSoundcloud();
+				this.refresh();
 			});
 		});
 	}

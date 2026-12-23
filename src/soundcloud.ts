@@ -6,6 +6,31 @@ import type { NormalizedMetadata } from './providers/types'
 
 export const SOUNDCLOUD_SOURCE = 'soundcloud'
 const API = 'https://api-v2.soundcloud.com'
+
+// The sign-in window is done once the site has its session: the page itself asks who signed in and hands over the id
+// and the name. The session stays in the window, the plugin never sees it.
+export const SOUNDCLOUD_SIGN_IN = 'https://soundcloud.com/signin'
+export const SOUNDCLOUD_SIGNED_IN = `(() => {
+	if (location.hostname !== 'soundcloud.com' || document.readyState !== 'complete') return ''
+	const token = /(?:^|; )oauth_token=([^;]+)/.exec(document.cookie)
+	if (!token) return ''
+	if (window.__librarySoundcloud) return window.__librarySoundcloud
+	const answer = (user) => user && typeof user.id === 'number' ? JSON.stringify({ id: user.id, name: String(user.username || user.permalink || '') }) : ''
+	const me = (window.__sc_hydration || []).find((part) => part.hydratable === 'meUser')
+	return window.__librarySoundcloud = me && answer(me.data) ? Promise.resolve(answer(me.data))
+		: window.fetch('${API}/me', { headers: { Authorization: 'OAuth ' + decodeURIComponent(token[1]) } }).then((r) => r.ok ? r.json() : null).then(answer).catch(() => '')
+			.then((found) => { if (!found) setTimeout(() => { window.__librarySoundcloud = null }, 3000); return found })
+})()`
+
+// what the window handed over
+export function soundcloudAccount(answer: string | null): { id: number; name: string } | null {
+	try {
+		const user = JSON.parse(answer ?? '') as { id?: unknown; name?: unknown } | null
+		return user && Number.isSafeInteger(user.id) && Number(user.id) > 0 ? { id: Number(user.id), name: typeof user.name === 'string' && user.name ? user.name : 'SoundCloud' } : null
+	} catch {
+		return null
+	}
+}
 const PAGE = 200
 // a runaway list stops here: 20,000 likes
 const MAX_PAGES = 100
@@ -35,14 +60,6 @@ export interface SoundcloudLike {
 	album: boolean
 	// when it was liked, ms
 	at: number
-}
-
-// the profile's name in its address, or null: "soundcloud.com/name", with anything after it, or the bare name
-export function soundcloudName(text: string): string | null {
-	const typed = text.trim().replace(/^@/, '')
-	const linked = /^(?:https?:\/\/)?(?:www\.|m\.)?soundcloud\.com\/([\w-]+)(?:[/?#]|$)/i.exec(typed)?.[1]
-	const name = linked ?? (/^[\w-]+$/.test(typed) ? typed : '')
-	return name && !/^(?:you|discover|search|stream|upload|charts|settings|feed)$/i.test(name) ? name.toLowerCase() : null
 }
 
 // one page of likes; null when it is not one
@@ -105,11 +122,6 @@ async function ask<T>(address: string): Promise<T | null> {
 		clientId = ''
 	}
 	throw new Error('SoundCloud refused the request')
-}
-
-export async function soundcloudUser(name: string): Promise<{ id: number; name: string } | null> {
-	const user = await ask<{ id?: number; kind?: string; username?: string }>(`/resolve?url=${encodeURIComponent(`https://soundcloud.com/${name}`)}`)
-	return user?.kind === 'user' && typeof user.id === 'number' ? { id: user.id, name: user.username ?? name } : null
 }
 
 // every like, newest first; null when any page is missing, so half a list is never taken for the whole

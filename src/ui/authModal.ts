@@ -112,7 +112,8 @@ export class AuthModal extends Modal {
 
 		// Popups for Google/Apple sign-ins share the partition so cookies carry over.
 		const openPopup = (targetUrl: string): void => {
-			if (!targetUrl) return
+			// an empty window its page meant to fill itself (SoundCloud's Google button) would stay empty here
+			if (!targetUrl || targetUrl === 'about:blank') return
 			if (this.opts.popupsInPlace) {
 				navigateGuest(targetUrl)
 				return

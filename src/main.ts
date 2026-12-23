@@ -61,7 +61,7 @@ import { ANILIST_CLIENT_ID, aniListViewer, anilistAuthUrl, deleteEntry, fetchLis
 import { recommendationsFor, type Recommendation } from './recommendations'
 import { SITE_NAME, SITE_SIGN_IN, ACADEMY_SIGNED_IN, OPENAI_SIGNED_IN, BGG_SIGNED_IN, EXCEED_SIGNED_IN, bggCollection, academyBadge, academyBadges, openaiCertificates, certificatePicture, exceedCertificates, imdbHistory, netflixHistory, netflixRate, thumbOf, type NetflixEpisode, imdbRate, imdbRatingDelete, imdbSeason, imdbWatchlistAdd, imdbWatchlistRemove, netflixAddToList, netflixHideEpisodes, netflixHideViewing, seasonIndex, signedInAt, type EpisodeRating, type ImdbEcho, type WatchSite, type WatchedTitle } from './watchSites'
 import { DiskCache } from './diskCache'
-import { SOUNDCLOUD_SOURCE, soundcloudLikes, soundcloudMeta, soundcloudName, soundcloudSet, soundcloudUser } from './soundcloud'
+import { SOUNDCLOUD_SIGNED_IN, SOUNDCLOUD_SIGN_IN, SOUNDCLOUD_SOURCE, soundcloudAccount, soundcloudLikes, soundcloudMeta, soundcloudSet } from './soundcloud'
 import { isInventoryApps, isInventoryItems, type InventoryApp, type InventoryItem } from './steamInventory'
 import { earnedAchievements, gameAchievements, playtimeHours, steamAuthUrl, steamIdFromRedirect, steamLanguage, steamSession, type SteamSession } from './steamLibrary'
 import { MAL_CLIENT_ID, anilistIdsFor, anilistMangaIdsFor, animeIds, codeFromRedirect, deleteMalEntry, exchangeCode, fetchMalList, isExpired, makeVerifier, mangaIds, malAuthUrl, malClientPair, malIdsFor, malMangaIdsFor, malStatus, pushMalEntry, refreshTokens, type MalEntry } from './malSync'
@@ -2124,22 +2124,41 @@ export default class LibraryPlugin extends Plugin {
 		}
 	}
 
-	// a profile's address or name; its likes are public, so there is nothing to sign in to
-	async connectSoundcloud(address: string): Promise<boolean> {
-		const name = soundcloudName(address)
-		const user = name ? await soundcloudUser(name).catch((e: unknown) => {
-			console.error('Library: SoundCloud error', e)
-			return null
-		}) : null
-		if (!user) {
-			new Notice(tr('notice.site.failed', { site: 'SoundCloud' }))
-			return false
+	// The sign-in window tells whose likes to read; they are public, so the import needs no session, on a phone neither
+	connectSoundcloud(): Promise<boolean> {
+		if (!Platform.isDesktopApp) {
+			new Notice(tr('notice.site.desktopOnly', { site: 'SoundCloud' }))
+			return Promise.resolve(false)
 		}
-		this.settings.soundcloudUser = user
+		return new Promise<boolean>((resolve) => {
+			new AuthModal(this.app, SOUNDCLOUD_SIGN_IN, (answer) => {
+				void (async () => {
+					const user = soundcloudAccount(answer)
+					if (user) {
+						this.settings.soundcloudUser = user
+						this.settings.soundcloudLastImport = 0
+						await this.saveSettings()
+					}
+					resolve(user !== null)
+					if (user) void this.soundcloudImport(true)
+				})()
+			}, { title: tr('site.soundcloud.loginTitle'), extract: () => null, pageProbe: SOUNDCLOUD_SIGNED_IN }).open()
+		})
+	}
+
+	// signed out of the window too, so the next sign-in can be another account
+	async disconnectSoundcloud(): Promise<void> {
+		this.settings.soundcloudUser = null
 		this.settings.soundcloudLastImport = 0
 		await this.saveSettings()
-		void this.soundcloudImport(true)
-		return true
+		try {
+			type Cookies = { get: (filter: { domain: string }) => Promise<{ name: string; domain?: string; path?: string }[]>; remove: (url: string, name: string) => Promise<void> }
+			const remote = (window as unknown as { require?: (m: string) => { remote?: { session?: { fromPartition: (p: string) => { cookies: Cookies } } } } }).require?.('electron')?.remote
+			const cookies = remote?.session?.fromPartition(DEFAULT_PARTITION).cookies
+			for (const c of await cookies?.get({ domain: 'soundcloud.com' }) ?? []) {
+				await cookies?.remove(`https://${(c.domain ?? 'soundcloud.com').replace(/^\./, '')}${c.path ?? '/'}`, c.name)
+			}
+		} catch { /* no Electron session here (mobile) */ }
 	}
 
 	private async soundcloudSyncIfDue(): Promise<void> {
