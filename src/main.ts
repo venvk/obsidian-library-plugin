@@ -5884,26 +5884,17 @@ export default class LibraryPlugin extends Plugin {
 	}
 
 	private async importRows(rows: ImportRow[], kind: 'anime' | 'manga'): Promise<{ created: number; updated: number }> {
-		// an empty list makes no category, nor brings back one that was deleted
-		if (rows.length === 0) return { created: 0, updated: 0 }
 		const source = kind === 'anime' ? 'anilist' : 'comics'
-		let category = kind === 'anime'
+		const held = kind === 'anime'
 			? this.settings.categories.find(c => c.contentType === 'anime')
 			: this.settings.categories.find(c => c.typeValue === this.settings.malMangaType)
-		if (!category) {
-			if (kind === 'anime') {
-				category = await this.categoryFor('anime')
-			} else {
-				// manga gets its own category: content type comic, named for the medium
-				category = newCategory('comic', this.settings)
-				category.name = tr('settings.mal.mangaCategory')
-				category.folder = joinFolder(this.settings.libraryFolder, category.name)
-				this.settings.malMangaType = category.typeValue
-				this.settings.categories.push(category)
-				addCategoryTop(this.settings, category.typeValue)
-				await this.saveSettings()
-				new Notice(tr('notice.categoryCreated', { name: categoryLabel(category) }))
-			}
+		// made for the first new note only: a list with nothing new does not bring back a deleted category
+		let made = !!held
+		const category = held ?? newCategory(kind === 'anime' ? 'anime' : 'comic', this.settings)
+		if (!held && kind === 'manga') {
+			// manga gets its own category: content type comic, named for the medium
+			category.name = tr('settings.mal.mangaCategory')
+			category.folder = joinFolder(this.settings.libraryFolder, category.name)
 		}
 		const notes = this.app.vault.getMarkdownFiles().filter(file =>
 			!isTemplateFile(file.path) && toStr(this.app.metadataCache.getFileCache(file)?.frontmatter?.Type) === category.typeValue)
@@ -5956,6 +5947,14 @@ export default class LibraryPlugin extends Plugin {
 				if (row.score > 0) extra['My Rating'] = row.score
 				extra.Progress = progress
 				if (finishes) extra.Complete = true
+				if (!made) {
+					made = true
+					if (kind === 'manga') this.settings.malMangaType = category.typeValue
+					this.settings.categories.push(category)
+					addCategoryTop(this.settings, category.typeValue)
+					await this.saveSettings()
+					new Notice(tr('notice.categoryCreated', { name: categoryLabel(category) }))
+				}
 				const file = await this.newNote(category, source, sourceId, row.title, { fields: { Name: row.title }, progressTotal: null, imdbId: null }, extra)
 				bySourceId.set(sourceId, file)
 				this.settings.malEcho[file.path] = { p: progress, r: row.score }
